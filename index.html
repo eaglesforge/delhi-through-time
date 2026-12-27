@@ -15,4 +15,4 @@
 const cards=document.querySelectorAll('[data-year]');
 for(const card of cards)card.onclick=()=>cards.forEach(b=>b.setAttribute('aria-pressed',b===card));
 document.querySelector('#go').onclick=()=>location.href='./application/walk15.html?year='+document.querySelector('[aria-pressed=true]').dataset.year+'&quality='+document.querySelector('#quality').value;
-</script></html>
+</script><script src="./application/mobile20.js"></script></html>
