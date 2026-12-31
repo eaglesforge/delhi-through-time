@@ -110,7 +110,12 @@ void main(){
  float rough=noise(p*.012)+.45*noise(p*.051)+.17*noise(p*.39);
  vec2 loc=p-vec2(610.,165.);
  float urban=length(loc/vec2(310.,250.));
+ 
  float plain=length(p/vec2(480.,585.));
+ float offset=75.+.18*p.y+54.*sin(p.y*.003)-p.x;
+ float meadow=length(vec2((offset-201.)/318.,(abs(p.y)-715.)/268.));
+ plain=min(plain,min(meadow*.85,length((p-vec2(-215.,-325.))/vec2(385.,320.))));
+ 
  // Furrows, irrigation margins and bunds live on the same surface as the ground.
  vec2 q=vec2(p.x-.116*p.y,p.y+.071*p.x)+vec2(10.*sin(p.y*.017),7.*sin(p.x*.013));
  vec2 grid=q/vec2(91.,66.);
@@ -177,12 +182,13 @@ const axis=[0];
 for(let u=0;u<4000;){u+=u<1050?10:u<1650?25:75;axis.push(u);axis.unshift(-u)}
 for(let i=1;i<axis.length;i++)for(let j=1;j<axis.length;j++){
  let x=axis[i-1],y=axis[j-1],u=axis[i],v=axis[j];
+ if(x>=-340&&x< -320&&y>=-450&&y< -170)continue;
  face(P(x,y),P(u,y),P(u,v),P(x,v),0xc7a471,[0,0,2])
 }
 const landCount=count/9;
 const blocks=[];
 function solid(x,y,w,d){blocks.push([x-w/2-.32,y-d/2-.32,x+w/2+.32,y+d/2+.32])}
-function blocked(x,y){
+function blocked(x,y){if(insideTent(x,y)||insideWorks(x,y))return true;
  if(hypot((x+490)/72,(y-265)/38)<.86)return true;
  for(let i=0;i<blocks.length;i++){let b=blocks[i];if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3])return true}
  return false
@@ -202,7 +208,7 @@ function crown(x,y,z,r,c){
  }}
 function tree(x,y,planted=false){
  if(!planted&&reserved(x,y))return;
- if(nearRoad(x,y)<24||(y>0&&y<210&&abs(x-road(y))<85)||hypot((x+490)/72,(y-265)/38)<1)return;
+ if((x> -365&&x<370&&y> -520&&y< -134)||nearRoad(x,y)<24||(abs(y)>515&&abs(y)<915&&x>road(y)-430&&x<road(y)+35)||hypot((x+490)/72,(y-265)/38)<1)return;
  const z=H(x,y),r=1.6+rand()*3.2,c=[0x687039,0x585f32,0x535f32,0x7d793d][rand()*4|0];
  if(abs(x)<1360&&abs(y)<1360)solid(x,y,.42,.42);
  box(x,y,z-.36,.42,.42,r*1.5,0x725437);crown(x,y,z+r*1.45,r,c);
@@ -337,25 +343,6 @@ for(let i=0;i<13;i++){
  drum(x,y,z-.15,1.73,2.15,1.4,0xb89145);
  drum(x,y,z+2,1.5,1.1,.08,0xe0b963);solid(x,y,3.2,3.2)
 }
-
-// Two illustrative assembly areas. Keep the road and camera track clear.
-for (const sign of [-1,1]){
- const trim=sign===1?0x973f28:0x155856;
- for(const edge of [-1,1])for(let i=0;i<3;i++)for(let j=0;j<5;j++){
-  const Y=(sign===1?60:125)-sign*(j*11+rand()*2);
-  const X=road(Y)+edge*(27+i*14+rand()*3);
-  const z=H(X,Y),r=(j===0&&i===0?5:3.35),h=r*.51;
-  const col=[0xddbf8a,0xe4d1aa,0xbba782][(i+j)%3];
-  drum(X,Y,z-.25,r,h+.25,r,col,12);
-  drum(X,Y,z+h,r*1.08,.22,r*1.08,trim,12);
-  drum(X,Y,z+h+.22,r*1.08,r*.68,.12,col,12);
-  box(X-edge*r,Y,z,.15,1.43,h,0x4e3929);
-  if(j===0){
-   box(X,Y,z+h,.095,.095,r*.69+2.3,timber);
-   box(X+1,Y,z+h+r*.69+1.3,2,.055,.82,trim)
-  }
- }
-}
 // An illustrative western entrance, a street market and a caravan court.
 // The inherited town follows cross(x). Its geometric centre is the town well.
 (()=>{
@@ -410,6 +397,210 @@ for (const sign of [-1,1]){
  }
 })();
 
+// Babur's preparations, facing local +Y. The town flanks the right.
+// Dimensions, daily sequence and number of wagons are scaled for this scene.
+const cartLine=-169,convoy=[];
+let worksDay=0,worksFrame=-1;
+const ditchX=y=>-330+1.6*sin(y*.04)+.35*sin(y*.15);
+const digging=(y,d)=>clamp((d-.12-(-170-y)*.0155)/1.32,0,1);
+for(let section=0;section<10;section++)for(let k=0;k<6;k++){
+ const x=-306+section*65+9*k;
+ const depart=.22+section*.432+k*.142;
+ convoy.push({x,depart,arrive:depart+1.63,k,section})
+}
+function wagonAt(c,d){
+ const p=clamp((d-c.depart)/1.63,0,1),t=clamp((p-.959)/.041,0,1);
+ return [c.x-6+6*t*t,cartLine-353*(1-p)-7*t*(1-t),-t*PI/2,p]
+}
+function insideWorks(x,y){
+ if(y> -135||y< -530)return false;
+ if(y< -170&&y> -450&&digging(y,worksDay)>.06&&abs(x-ditchX(y))<6.4)return true;
+ if(worksDay===0)return false;
+ for(const c of convoy){
+  if(abs(x-c.x)>10||worksDay<c.depart)continue;
+  const [a,b]=wagonAt(c,worksDay);
+  if(abs(x-a)<2.1&&abs(y-b)<2)return true;
+  if(c.k>0&&worksDay>c.arrive+.14&&abs(y-cartLine)<1.4&&x<c.x&&x>c.x-9)return true
+ }
+ return false
+}
+// The cut replaces a narrow strip of the ten-metre ground grid. Interpolate
+// both edges from the original terrain to prevent cracks when digging.
+const workVA=gl.createVertexArray(),workVBO=gl.createBuffer();
+gl.bindVertexArray(workVA);gl.bindBuffer(gl.ARRAY_BUFFER,workVBO);
+for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
+gl.bindVertexArray(null);
+let workMesh=new Float32Array(9*52000),workVertices=0;
+function advanceWorks(day){
+ worksDay=day;
+ const frame=Math.floor(day*96);
+ if(frame===worksFrame)return;
+ worksFrame=frame;
+ const savedBuf=buf,savedCount=count;
+ buf=workMesh;count=0;
+ const d=frame/96;
+ function rod(a,b,w,col){
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+  const r=hypot(dx,dy)||1,l=hypot(r,dz);
+  const v=[w*dy/r,-w*dx/r,0],n=[w*dx*dz/r/l,w*dy*dz/r/l,-w*r/l];
+  for(const m of [v,n]){
+   const p=(a,s)=>a.map((x,i)=>x+s*m[i]);
+   face(p(a,1),p(b,1),p(b,-1),p(a,-1),col)
+  }
+ }
+ function section(y){
+  const X=ditchX(y),f=digging(y,d)*min(1,(y+450)/4,(-170-y)/4);
+  return [[-340,0],[X-6.5,0],[X-4.64,1.17],[X-3.1,.09],[X-.83,-1.6],
+          [X+.95,-1.63],[X+3.4,.09],[X+4.64,0],[-320,0]].map(([x,h])=>[x,y,sole(x,y)+f*h])
+ }
+ let a=section(-450);
+ const tones=[0xc7a471,0x987249,0xb28753,0x654326,0x47321e,0x805636,0x9b7147,0xc7a471];
+ for(let y=-448;y<=-170;y+=2){
+  const b=section(y),f=digging(y-1,d);
+  for(let j=0;j<8;j++){
+   const turf=!f||j===0||j===7;
+   face(a[j],a[j+1],b[j+1],b[j],turf?0xc7a471:tones[j],turf?[0,0,2]:[j===1||j===5?-1:1,0,.74])
+  }
+  a=b;
+  if(f>.96&&y< -174&&y> -446){
+   const x=ditchX(y)-4.56,z=sole(x,y)+1.02;
+   for(const sign of [-1,1]){
+    const tip=[x+sign*(1.28+.25*sin(y)),y+.84,z+1.07+.26*cos(y)];
+    rod([x-sign*.55,y-.57,z-.51],tip,.098,0x55351f);
+    rod([x,y,z+.2],[tip[0]+.34,y-.55,tip[2]-.23],.065,0x69442b)
+   }
+  }
+ }
+ // Each crew holds its footing for a section. The next workers take over
+ // as the cut advances, so nobody slides down the bank mid-stroke.
+ if(d>0&&d<6.02)for(let i=0;i<55;i++){
+  const y=-175-i*5+.45*sin(i*17),depth=digging(y,d);
+  if(depth<=0||depth>=1)continue;
+  const x=ditchX(y)+3.27,z=sole(x,y),swing=.5+.5*sin(d*36+i*2);
+  const coat=i%2?0x48605a:0x935e37;
+  for(const s of [-1,1])box(x+s*.12,y+s*.17,z,.17,.17,.78,0x583822);
+  const lean=.27-swing*.15;
+  drum(x-lean*.6,y,z+.64,.31,.66,.22,coat,7);
+  drum(x-lean-.08,y,z+1.29,.17,.31,.15,0x95613b,7);
+  drum(x-lean-.08,y,z+1.55,.2,.15,.18,0xeed9b5,8);
+  const tip=[x-.95-swing*.51,y,z-.24+swing*1.04],hand=[x-.41,y,z+1.23+swing*.16];
+  rod(hand,tip,.04,0x573722);
+  box(tip[0],y,tip[2]-.06,.24,.34,.12,0x473d33);
+  for(const s of [-1,1])rod([x-lean,y+s*.22,z+1.21],s<0?hand:hand.map((v,j)=>v*.58+tip[j]*.42),.093,coat)
+ }
+ // Close each bay only after its two wagons arrive. Leave gaps between bays.
+ for(const c of convoy){
+  if(!c.k||d<c.arrive+.14)continue;
+  const x=c.x-4.5,y=cartLine,z=sole(x,y);
+  for(const h of [.72,1.18])rod([x-3,y,z+h],[x+3,y,z+h],.045,0x593a20);
+  for(let j=-2;j<=2;j++){
+   const u=x+j*.84;
+   box(u,y+.49,z,.77,.14,1.34,j%2?0x967040:0x805336);
+   box(u,y+.49,z+1.24,.8,.24,.11,0xb98a52)
+  }
+ }
+ workVertices=count/9;
+ gl.bindBuffer(gl.ARRAY_BUFFER,workVBO);
+ if(workMesh!==buf||!frame)gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,count);
+ workMesh=buf;buf=savedBuf;count=savedCount
+}
+function drawWorks(){
+ gl.bindVertexArray(workVA);
+ gl.drawArrays(gl.TRIANGLES,0,workVertices)
+}
+
+// One lane per detachment. Each arrival fans west from the road.
+// The sites, unit assignments and time spent pitching are illustrative.
+// Local +Y points toward Lodi. The town is on Babur's right (+X).
+const campSide=t=>t?-1:1;
+const laneY=(team,lane)=>-campSide(team)*(562+34*lane);
+const campCentre=team=>{const Y=laneY(team,4.5);return [road(Y)-224,Y]};
+const campGap=hypot(...campCentre(0).map((p,k)=>p-campCentre(1)[k]));
+const approach=1040,turnRadius=32,turnLength=52;
+const turnAt=(lane,back)=>approach-562-34*lane-turnRadius+back;
+const destination=back=>372-(back%51)*5.64;
+const stopAt=(lane,back)=>turnAt(lane,back)+turnLength+destination(back)-turnRadius;
+const campEase=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
+const pavilionStart=count,tents=[];
+for(const team of [0,1])for(let lane=0;lane<10;lane++){
+ const Y=laneY(team,lane);
+ for(let bay=0;bay<11;bay++)for(const edge of [-1,1]){
+  const main=bay===5&&lane===4&&edge===1;
+  const r=main?5.15:2.75+rand()*.95;
+  const x=road(Y)-363+bay*27.2+(edge===1?3:-3)+rand()*3;
+  const y=Y+edge*(11.55+rand());
+  // A bay begins work only once its assigned ranks reach this avenue.
+  const back=lane*51+(372-(road(Y)-x))/5.64;
+  const start=stopAt(lane,back)+17+rand()*31;
+  tents.push({x,y,z:H(x,y),team,edge,r,main,start,banner:main||(bay===10&&edge===1)||bay===0&&lane%3===0})
+ }
+}
+tents.sort((a,b)=>a.start-b.start);
+for(const t of tents){
+ const {x,y,z,r,team,edge,main,banner}=t;
+ t.first=count;
+ const h=r*.59,trim=team?0x9a4026:0x14605a;
+ const cloth=main?0xffe2b3:[0xd7b786,0xefd6ac,0xd4ac7c,0xe7c696][rand()*4|0];
+ const n=main?16:10;
+ drum(x,y,z-.24,r,h+.24,r,cloth,n);
+ drum(x,y,z+h,r*1.07,.23,r*1.07,trim,n);
+ drum(x,y,z+h+.23,r*1.07,r*.74,.1,main?trim:cloth,n);
+ box(x,y-edge*r,z,1.32,.19,h,0x422e21);
+ for(const s of [-1,1])box(x+s*.73,y-edge*r,z,.13,.24,h,trim);
+ if(banner){
+  const top=z+h+r*.74+(main?5.8:3.5);
+  box(x,y,z,.15,.15,top-z,timber);
+  box(x+1.65,y,top-1.35,3.4,.09,1.3,trim);
+  box(x+1.65,y,top-1.22,3.4,.1,.14,0xf3c777)
+ }
+ if(main||rand()<.27){
+  for(let i=0;i<3;i++){
+   const X=x+r+1.6+i*1.14;
+   drum(X,y,H(X,y)-.06,.48,.75+rand()*.26,.41,0x95683b,7)
+  }
+ }
+ t.end=count
+}
+// The static mesh stays on the GPU. Only re-upload the range of canvas
+// currently being raised. Sorted start times also support backward seeking.
+const tentMesh=buf.slice(pavilionStart,count);
+const rising=new Float32Array(tentMesh.length);
+let campDraw=pavilionStart/9,campCast=campDraw,oldPitch=-1;
+function pitchTents(metres){
+ const now=Math.floor(metres*2)*.5;
+ if(now===oldPitch)return;
+ let visible=pavilionStart,complete=pavilionStart,first=count,last=0;
+ for(const t of tents){
+  if(now<=t.start)break;
+  visible=t.end;
+  if(now>=t.start+61)complete=t.end;
+  if(now>=t.start+61&&oldPitch>=t.start+61)continue;
+  const a=t.first-pavilionStart,b=t.end-pavilionStart;
+  const f=.045+.955*campEase((now-t.start)/61);
+  first=min(first,a);last=b;
+  rising.set(tentMesh.subarray(a,b),a);
+  for(let i=a+2;i<b;i+=9)rising[i]=t.z+(tentMesh[i]-t.z)*f
+ }
+ if(last>first){
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferSubData(gl.ARRAY_BUFFER,first*4+pavilionStart*4,rising,first,last-first)
+ }
+ campDraw=visible/9;
+ if(campCast!==complete/9&&(Math.floor(now/12)!==Math.floor(oldPitch/12)||complete===count||complete===pavilionStart)){
+  campCast=complete/9;baked=-1
+ }
+ oldPitch=now
+}
+function insideTent(x,y){
+ if(abs(y)<530||abs(y)>905)return false;
+ for(const t of tents){
+  if(t.start>=oldPitch)break;
+  if(abs(t.y-y)<t.r+.3&&(t.x-x)**2+(t.y-y)**2<(t.r+.3)**2)return true
+ }
+ return false
+}
+
 const vao=gl.createVertexArray();gl.bindVertexArray(vao);
 const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,buf.subarray(0,count),gl.STATIC_DRAW);buf=null;
 for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
@@ -432,7 +623,7 @@ function bake(index,sun){
  gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,sunFB);
  gl.viewport(0,0,shadowSize,shadowSize);gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.useProgram(shadowPass);gl.uniform3fv(gl.getUniformLocation(shadowPass,'sun'),sun);
- gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,landCount,count/9-landCount);
+ gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,landCount,campCast-landCount);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,sunMap);
  gl.viewport(0,0,canvas.width,canvas.height);baked=index
 }
@@ -925,7 +1116,7 @@ function render(){
  }
  for(let k in u)gl.uniform3fv(uniform(p,k),u[k]);
  gl.uniform2f(gl.getUniformLocation(p,'lens'),1.45*h/w,1.45);
- gl.bindVertexArray(p===world?vao:null);gl.drawArrays(gl.TRIANGLES,0,p===world?count/9:3)
+ gl.bindVertexArray(p===world?vao:null);gl.drawArrays(gl.TRIANGLES,0,p===world?campDraw:3);if(p===world)drawWorks()
  }
  if(visible){drawGroup(u,false);drawDust(u)}
  $('readout').textContent=(army.frozen?'PAUSED':army.walking?'MARCHING':'AT REST')+' · '+(rate||'–')+' fps\n'+Math.round(z)+' m · '+String((Math.round(yaw*180/PI)%360+360)%360).padStart(3,'0')+'°';
@@ -2111,7 +2302,13 @@ function addUnit202(X,Y,eye,horse,side,angle,size,tone,variant,kit,phase,v,bow,h
 
 // Both journeys use the same compressed timeline. Local cameras track a
 // representative section of each column, with gait measured in metres.
-const lengthMarch=150,pace=1.4;
+const campTime=180,dayTime=8,lengthMarch=campTime+7*dayTime,pace=1.4;
+const campDay=()=>clamp((seconds-campTime)/dayTime,0,7);
+// Ease into a time-lapse for deployment. Distances remain in metres.
+function travel(t=seconds){
+ const ramp=clamp(t-75,0,10);
+ return pace*min(t,85)+.49*ramp*ramp+11.2*max(0,min(t,campTime)-85)
+}
 let side=1,seconds=0,playing=true,rateMarch=1,shot=0,orbit=0,tilt=0,zoomMarch=1;
 let lastFrame=0,dirtyMarch=true,priorMap=-1;
 let mode='follow',cityFlying=false;
@@ -2137,24 +2334,40 @@ company(0,'foot',138,28,6,1.99,1.54);
 company(0,'horse',200,45,4,4.25,2.18);
 company(0,'foot',398,56,6,1.88,1.54);
 
-// The terrain's curved road uses y as its parameter. Accumulate arc length
-// once so the outside of a bend does not accelerate the whole column.
-const byDistance=new Float32Array(2401);
-let yy=-1200,prevRoad=road(yy);
-for(let j=0;j<byDistance.length;j++){
- byDistance[j]=yy;
- const gradient=road(yy+1)-prevRoad;
- yy+=1/hypot(1,gradient);prevRoad=road(yy)
+// Road, tangent turn, then a separate assembly avenue for each detachment.
+// Ranking from the far end back keeps the lanes open for later arrivals.
+function position(team,r,m){
+ const s=campSide(team),back=max(0,r.distance),off=r.offset;
+ const lane=min(9,Math.floor(back/51)),Y=laneY(team,lane),X=road(Y);
+ const q=m-turnAt(lane,back);
+ if(q<=0){
+  const y=Y+s*(q-turnRadius),a=Math.atan(.18+.162*cos(.003*y));
+  return [road(y)+s*off*cos(a),y-s*off*sin(a),-a+(s>0?0:PI),pace,m]
+ }
+ if(q<turnLength){
+  const f=q/turnLength,g=1-f,dx=road(Y-s*turnRadius)-X;
+  const a=Math.atan2(g*dx+turnRadius*f,s*turnRadius*g);
+  return [X+g*g*dx-turnRadius*f*f+off*cos(a),Y-s*turnRadius*g*g+off*sin(a),a,pace,m]
+ }
+ const end=stopAt(lane,back),remain=max(0,end-m);
+ const spread=campEase((q-turnLength)/70),settle=campEase((m-end+14)/17);
+ const jitter=r.variant-.5,edge=off>0?1:off<0?-1:r.id%2?1:-1;
+ const dx=destination(back)-remain;
+ let u=X-dx+jitter*spread*2,v=Y+off+spread*(off*.37+(r.phase-.5)*.57);
+ let a=PI/2+settle*(-edge*PI/2+jitter*.76),speed=pace*sat(remain/2),steps=min(m,end);
+ // A few guards walk the centre of each avenue during the halt.
+ if(m>end&&r.kind==='foot'&&abs(off)<.18&&r.id%5===0){
+  const t=(m-end)/11+max(0,seconds-campTime),u0=t*.21;
+  u+=6*sin(u0);speed=1.26*abs(cos(u0));steps+=t*1.26;
+  a=cos(u0)>0?-PI/2:PI/2
+ }
+ return [u,v,a,speed,steps]
 }
-const zero=byDistance.findIndex(v=>v>=0);
-function along(distance,offset=0,team=side){
- const q=clamp(zero+distance,0,2399),i=q|0;
- const Y=byDistance[i]+(byDistance[i+1]-byDistance[i])*(q-i),X=road(Y);
- const a=Math.atan(.18+.162*cos(.003*Y)),s=team?1:-1;
- return [X+offset*cos(a)*s,Y-offset*sin(a)*s,-a+(team?0:PI)]
+const focusRank=back=>({distance:back,offset:0,variant:.5,phase:.5,id:0});
+function overview(team,m){
+ const p=position(team,focusRank(48),m),c=campCentre(team),f=campEase((m-445)/365);
+ return [p[0]+(c[0]-p[0])*f,p[1]+(c[1]-p[1])*f]
 }
-function marchTime(){return seconds-Math.max(0,seconds-146)**2/8}
-function head(team=side){return team?-150+pace*marchTime():344-pace*marchTime()}
 const shadows=program(uniforms+`
 layout(location=0) in vec2 square;
 layout(location=1) in vec4 base;
@@ -2177,30 +2390,31 @@ function placeField(eye){
  rendered202.fill(0);nearby202.fill(0);
  // Selection only changes the camera. Both rosters share the same clock.
  for(const team of [0,1])placeColumn(eye,team);
+ placeWorks(eye);
  for(const b of bins)if(b.amount){
   gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.data,0,b.amount*12);
   if(b.steps){gl.bindBuffer(gl.ARRAY_BUFFER,b.stepBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.steps,0,b.amount*4)}
  }
 }
 function placeColumn(eye,side){
- const front=head(side),dir=side?1:-1;
+ const m=travel();
  for(const r of columns[side]){
-  const [X,Y,a]=along(front-dir*r.distance,r.offset,side);
+  const [X,Y,a,v,steps]=position(side,r,m);
   const horse=r.kind==='horse',elephant=r.kind==='elephant';
   const z=sole(X,Y),ds=(X-eye[0])**2+(Y-eye[1])**2+(z-eye[2])**2;
   if(elephant){
    if(ds<(lite?6400:17500))prop20(r.standard?'standard':'elephant',X,Y,r.size,a,r.id,side,eye);
    else distantSlot202(X,Y,z,2,side,a,r.size)
   }else{
-   const phase=r.phase+marchTime()*pace/(r.size*stride201(horse,pace));
-   addUnit202(X,Y,eye,horse,side,a,r.size,r.tone,r.variant,r.kit,phase,pace*sat((150-seconds)/4),false,0);
-   if(r.standard&&ds<31000)prop20('flag',X+dir*.55,Y,horse?1.45:1.12,a,r.id,side,eye)
+   const phase=r.phase+steps/(r.size*stride201(horse,pace));
+   addUnit202(X,Y,eye,horse,side,a,r.size,r.tone,r.variant,r.kit,phase,v,false,0);
+   if(r.standard&&ds<31000)prop20('flag',X+cos(a)*.55,Y+sin(a)*.55,horse?1.45:1.12,a,r.id,side,eye)
   }
   const radius=elephant?3.35:horse?1.7:.84,k=4*shadeCount++;
   shadeData[k]=X-radius*.29;shadeData[k+1]=Y;shadeData[k+2]=z;shadeData[k+3]=radius;
-  if(ds<40000&&r.id%4===1&&cloudSize<cloud.length){
+  if(v>.1&&ds<40000&&r.id%4===1&&cloudSize<cloud.length){
    const age=(seconds*.34+r.phase)%1;
-   cloud[cloudSize++]=X+age*2;cloud[cloudSize++]=Y-dir*age*3.5;
+   cloud[cloudSize++]=X+age*(1.3+sin(a)*3.5);cloud[cloudSize++]=Y-cos(a)*age*3.5;
    cloud[cloudSize++]=z+.3+age*.9;cloud[cloudSize++]=sin(age*PI)*(elephant?.145:.071)
   }
  }
@@ -2220,26 +2434,66 @@ function drawField(u){
  }
  gl.bindVertexArray(null);drawDust(u)
 }
+function placeWorks(eye){
+ if(!worksDay)return;
+ for(const [i,c] of convoy.entries()){
+  if(worksDay<c.depart)continue;
+  const [u,v,a,p]=wagonAt(c,worksDay);
+  prop20(i%5?'cart':'covered',u,v,1,a,i,0,eye);
+  const walked=p*353,velocity=p<1?pace:0;
+  for(const edge of [-1,1]){
+   const dx=edge*.88,dy=p<1?3.23:2.7;
+   addUnit202(u+dx*cos(a)-dy*sin(a),v+dx*sin(a)+dy*cos(a),eye,false,0,a,1,.98,.57,0,walked/stride201(false,pace)+edge*.27,velocity,false,0)
+  }
+ }
+}
+function watchWork(){
+ const d=campDay();
+ let A,B,az,el,range;
+ if(shot===6){
+  B=-179-clamp((d-.72)/.0155,0,251);A=ditchX(B)+1.7;
+  az=.77;el=.48;range=15
+ }else if(shot===7){
+  // Hold a single wagon through its final turn, then change to a later bay.
+  const c=convoy[d<2?0:d<3.75?21:d<5.06?39:59];
+  [A,B]=wagonAt(c,d);az=1.04;el=.32;range=19
+ }else{
+  A=-102;B=-248;az=-.72;el=.88;range=514
+ }
+ const r=range*zoomMarch,bearing=az+orbit,up=clamp(el+tilt,.07,1.54);
+ x=A+sin(bearing)*r*cos(up);y=B+cos(bearing)*r*cos(up);
+ z=max(1.8,H(A,B)+1+r*sin(up)-H(x,y));
+ yaw=Math.atan2(A-x,B-y);pitch=-up
+}
 function trackColumn(){
- const dir=side?1:-1;
- // Distance behind the lead riders, camera radius, elevation, azimuth, aim height.
+ if(shot>=6&&seconds>=campTime){watchWork();return}
+ const m=travel(),s=campSide(side),open=campEase((m-400)/180);
  const views=[[side?25:11,side?20:15,.24,.69,side?2.15:1.6],
-  [marchTime()*pace,12,.13,1.36,1.58],
-  [side?121:46,9,.16,2.72,1.63],
-   [154,246,1.05,2.82,0],[449,19,.31,2.66,1.42],[0,57,.49,PI,3]];
- const [back,r,el,az,aimZ]=views[shot];
- const [A,B,angle]=along(head()-dir*back);
- const bearing=az+orbit-angle,up=clamp(el+tilt,.03,1.5),range=r*zoomMarch;
+  [min(465,m),12,.13,1.36,1.58],[side?121:46,9,.16,2.72,1.63],
+  [154,246,1.05,2.82,0],[449,19,.31,2.66,1.42],[0,70,.43,PI,3]];
+ const [back,r,el,az,aimZ]=views[shot]||views[3];
+ let [A,B,angle]=position(side,focusRank(back),m);
+ const [cx,cy]=campCentre(side);
+ const wide=shot===0||shot===3||shot>=5?open:0;
+ const high=shot===5?.37:shot===3?1.18:.87;
+ const dist=shot===5?380:shot===3?475:342;
+ A+=(cx-A+85*(1-campEase((m-540)/190)))*wide; B+=(cy-B)*wide;
+ const view=shot===5?Math.atan2(cx-campCentre(1-side)[0],cy-campCentre(1-side)[1]):s>0?-2.72:-.53;
+ const turn=az-angle,delta=Math.atan2(sin(view-turn),cos(view-turn));
+ const bearing=turn+delta*wide+orbit,up=clamp(el+(high-el)*wide+tilt,.03,1.5);
+ const range=(r+(dist-r)*wide)*zoomMarch;
  x=A+sin(bearing)*range*cos(up);y=B+cos(bearing)*range*cos(up);
  z=max(1.65,H(A,B)+aimZ+range*sin(up)-H(x,y));
- yaw=Math.atan2(A-x,B-y);pitch=Math.atan2(H(A,B)+aimZ-H(x,y)-z,hypot(A-x,B-y));
+ yaw=Math.atan2(A-x,B-y);pitch=Math.atan2(H(A,B)+aimZ-H(x,y)-z,hypot(A-x,B-y))
 }
 function bothCamera(){
- const [a,b,angle]=along((head(1)+head(0))/2,0,1);
+ const m=travel(),a0=overview(0,m),a1=overview(1,m);
+ const a=(a0[0]+a1[0])/2,b=(a0[1]+a1[1])/2;
  const aspect=canvas.clientWidth/canvas.clientHeight,portrait=aspect<1;
- const dist=head(0)-head(1);
- const r=(portrait?(dist+490)*1.22:Math.max(220,(dist+500)*.94/aspect))*zoomMarch;
- const bearing=(portrait?PI:-PI/2)+orbit-angle,up=clamp(.81+tilt,.15,1.5);
+ const dist=hypot(a1[1]-a0[1],a1[0]-a0[0]);
+ const r=(portrait?(dist+530)*1.19:Math.max(880,(dist+700)*.87/aspect))*zoomMarch;
+ const bearing=(portrait?0:-PI/2)+orbit+Math.atan2(a1[0]-a0[0],a1[1]-a0[1]);
+ const up=clamp((portrait?1.23:1.02)+tilt,.15,1.5);
  x=a+sin(bearing)*r*cos(up);y=b+cos(bearing)*r*cos(up);
  z=H(a,b)+r*sin(up)-H(x,y);yaw=Math.atan2(a-x,b-y);pitch=-up
 }
@@ -2248,21 +2502,29 @@ function armyLabels(){
   const el=$(team?'lodiTag':'baburTag');
   el.hidden=mode!=='both'&&!(mode==='follow'&&shot===5)&&!(mode==='town'&&cityFlying&&z>45);
   if(el.hidden)continue;
-  const [u,v]=along(head(team)+(team?-35:35),0,team);
+  const [u,v]=overview(team,travel());
+  const name=team?'Ibrahim Lodi':'Babur';
+  el.textContent=travel()>805?name+' · Camp':name;
   const dx=u-x,dy=v-y,dz=H(u,v)-H(x,y)-z;
   const f=canvas.clientHeight*.725,d=dx*sin(yaw)+dy*cos(yaw),depth=d*cos(pitch)+dz*sin(pitch);
   const X=canvas.clientWidth*.5+f*(dx*cos(yaw)-dy*sin(yaw))/depth;
   const Y=canvas.clientHeight*.5-f*(dz*cos(pitch)-d*sin(pitch))/depth;
   el.hidden=depth<0||X<0||Y<0||X>canvas.clientWidth||Y>canvas.clientHeight;
-  const offset=mode==='both'&&canvas.clientWidth<canvas.clientHeight?(team?65:-48):0;
+  const offset=mode==='both'&&canvas.clientWidth<canvas.clientHeight?(team?85:-77):0;
   el.style.left=clamp(X+offset,54,canvas.clientWidth-54)+'px';
-  el.style.top=clamp(Y+(offset?14:-10),104,canvas.clientHeight-98)+'px'
+  el.style.top=clamp(Y+(offset?14:mode==='both'&&travel()>540?-max(42,canvas.clientHeight*.105):-10),104,canvas.clientHeight-98)+'px'
  }
 }
 function frameMarch(){
  if(mode==='follow')trackColumn();
  if(mode==='both')bothCamera();
- army.pace=pace*sat((150-seconds)/4);army.seconds=marchTime();army.follow=false;army.walking=seconds<150;army.frozen=true;
+ const m=travel(),day=campDay();
+ pitchTents(m);advanceWorks(day);
+ if(mode==='town'&&!cityFlying&&blocked(x,y))landTown();
+ army.pace=pace;army.seconds=m/pace;army.idle=max(0,seconds-campTime);
+ army.follow=false;army.walking=m<858;army.frozen=true;
+ const part=day%1;
+ $('light').selectedIndex=day===0?0:day===7||part>.69?2:part>.27?1:0;
  render();armyLabels()
 }
 
@@ -2289,7 +2551,7 @@ function interpolate(route,v){
  return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,Math.atan2(b[1]-a[1],b[0]-a[0])]
 }
 function routeMap(){
- const m=$('routeMap').getContext('2d'),p=seconds/lengthMarch;
+ const m=$('routeMap').getContext('2d'),p=min(1,travel()/446);
  m.setTransform(2,0,0,2,0,0);
  const bg=m.createLinearGradient(0,0,300,430);
  bg.addColorStop(0,'#f8edcd');bg.addColorStop(1,'#dec699');m.fillStyle=bg;m.fillRect(0,0,300,430);
@@ -2332,9 +2594,19 @@ function routeMap(){
  dot(109,414,4,colors[1]);text('Lodi',119,418,11,colors[1]);text('Approx. routes',284,418,10,'#69573a','right');
  const active=routes[side].filter(q=>q[2]);
  const next=active.findIndex(q=>q.at>p);
+ const d=campDay(),moved=travel();
+ const waiting=seconds>=campTime,dayNo=min(7,Math.floor(d)+1);
+ const gap=(campGap/1000).toFixed(2)+' km between camps';
+ const phase=waiting?'Day '+dayNo+' of 7 · '+gap:moved>=446?'Deployment · Panipat':'';
+ const who=mode==='both'?'Both armies':side?'Ibrahim Lodi':'Babur';
+ const tasks=d<.12?'Marking out the line':d<1.86?'Digging the ditch · Carts arriving':d<5.8?'Digging and linking carts':d<6.7?'Closing the wagon line':'Defences ready';
  if(mode==='town'){
-  $('roadName').textContent='Panipat  /  '+(cityFlying?'Fly':'Walk');
+  $('roadName').textContent=(waiting?'Day '+dayNo+' of 7':'Panipat')+'  /  '+(cityFlying?'Fly':'Walk');
   $('where').textContent=$('cityPlace').selectedOptions[0].textContent
+ }else if(phase){
+  $('roadName').textContent=phase;
+  $('where').textContent=waiting?(mode==='follow'&&side?'Ibrahim Lodi · At camp':tasks):
+    who+(moved<610?' · Leaving the road':moved<1150?' · Pitching tents':' · In camp')
  }else if(mode==='both'){
   $('roadName').textContent='Both armies  /  Compressed distance';
   $('where').textContent=next<0?'Panipat · At camp':'Shahabad → Panipat ← Delhi'
@@ -2356,7 +2628,9 @@ function jumpTown(){
  const spots=[
   [527,cross(527),1.7,1.44,-.04],[610,153,1.7,0,-.03],
   [486,163,1.7,0,.085],[435,cross(435),1.7,1.4,.07],
-  [597,-146,213,.035,-.61],[376,cross(376),67,-1.23,-.27]
+  [597,-146,213,.035,-.61],[376,cross(376),67,-1.23,-.27],
+  ...[0,1].map(t=>[road(laneY(t,4))-194,laneY(t,4),1.7,-1.34,.07]),
+  [-314,-248,6,-1.19,-.27],[-238,-140,6,-2.2,-.16]
  ];
  [x,y,z,yaw,pitch]=spots[$('cityPlace').selectedIndex];
  cityFlying=z>2;
@@ -2392,10 +2666,10 @@ function start(){
  function resetCamera(){orbit=tilt=0;zoomMarch=1;dirtyMarch=true}
  let followMap=true;
  function changeMode(next){
-  if(mode==='follow')followMap=!map.hidden;
+  if(mode==='follow'&&shot<6)followMap=!map.hidden;
   mode=next;keys.clear();marks.clear();
   if(map.classList.contains('big'))map.click();
-  map.hidden=mode!=='follow'||!followMap;
+  map.hidden=mode!=='follow'||!followMap||shot>=6;
   for(const id of ['lodi','babur','both','panipatCity']){
    $(id).setAttribute('aria-pressed',String(id===(mode==='follow'?(side?'lodi':'babur'):mode==='town'?'panipatCity':'both')))
   }
@@ -2406,14 +2680,29 @@ function start(){
   if(mode==='town')jumpTown()
  }
  function follow(s){
+  if(s===1&&shot>=6)$('shotMarch').selectedIndex=shot=0;
   side=s;changeMode('follow')
  }
  function toggle(){
-  if(seconds===lengthMarch)seconds=0;
+  if(seconds===lengthMarch)restartView();
   playing=!playing;dirtyMarch=true
  }
  const slider=$('progressMarch');
- $('lodi').onclick=()=>follow(1);$('babur').onclick=()=>follow(0);
+ slider.max=lengthMarch;
+ $('phaseMarch').onchange=e=>{
+  const [t,camera]=e.target.value.split(',').map(Number);
+  e.target.selectedIndex=0;e.target.blur();
+  seconds=t;playing=true;
+  if(camera===-1)changeMode('both');
+  else{$('shotMarch').selectedIndex=shot=camera;follow(camera>=6?0:side)}
+ };
+ function restartView(){
+  seconds=0;
+  if(mode==='follow'&&shot>=6){$('shotMarch').selectedIndex=shot=0;follow(side)}
+  resetCamera()
+ }
+ $('lodi').onclick=()=>follow(1);
+ $('babur').onclick=()=>{if(shot>=6)$('shotMarch').selectedIndex=shot=0;follow(0)};
  $('both').onclick=()=>changeMode('both');
  $('panipatCity').onclick=()=>changeMode('town');
  $('cityPlace').onchange=e=>{jumpTown();e.target.blur()};
@@ -2427,10 +2716,17 @@ function start(){
   b.onpointerup=b.onlostpointercapture=b.onpointercancel=()=>keys.delete(b.dataset.move)
  }
  $('playMarch').onclick=toggle;
- $('resetMarch').onclick=()=>{seconds=0;playing=true;resetCamera()};
+ $('resetMarch').onclick=()=>{restartView();playing=true};
  slider.oninput=()=>{playing=false;seconds=+slider.value;dirtyMarch=true};
  $('paceMarch').onchange=e=>rateMarch=+e.target.value;
- $('shotMarch').onchange=e=>{shot=e.target.selectedIndex;e.target.blur();resetCamera()};
+ $('shotMarch').onchange=e=>{
+  shot=e.target.selectedIndex;e.target.blur();
+  if(shot>=6){
+   if(seconds<campTime){seconds=campTime+(shot===6?6:shot===7?15:55);playing=true}
+   follow(0)
+  }
+  resetCamera()
+ };
  $('paceMarch').addEventListener('change',e=>e.target.blur());
  $('qualityMarch').onclick=()=>{lite=!lite;lightDetail=lite;$('qualityMarch').textContent='Detail · '+(lite?'Low':'High');dirtyMarch=true};
  const map=$('atlasMarch'),guide=$('guideMarch');
@@ -2493,7 +2789,7 @@ function start(){
    if(playing)seconds=min(lengthMarch,seconds+dt*rateMarch);
    if(seconds===lengthMarch)playing=false;
    if(Math.floor(seconds*10)!==priorMap){priorMap=Math.floor(seconds*10);routeMap()}
-   slider.value=seconds;$('elapsedMarch').textContent=stamp(seconds)+' / 2:30';
+   slider.value=seconds;$('elapsedMarch').textContent=stamp(seconds)+' / '+stamp(lengthMarch);
    $('playMarch').textContent=playing?'Pause':seconds===lengthMarch?'Restart':'Play';
    frameMarch();dirtyMarch=false;lastFrame=now
   }else if(!playing&&!moving||document.hidden)lastFrame=now;
@@ -2580,15 +2876,36 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
  #journey #where{font-size:16px}
  #journey #atlasMarch{width:22vh;top:112px}
 }
+#journey #phaseMarch{width:139px;border-color:#f0ca86;color:#ffdc9e}
+@media(max-width:700px){
+ #journey #phaseMarch{width:100%;grid-column:1/-1;height:32px}
+ #journey #where{font-size:17px}
+ #journey #roadName{letter-spacing:1px}
+ #journey #atlasMarch{top:165px}
+ #journey #cityMove{bottom:162px}
+}
+@media(max-height:490px){
+ #journey #cityMove{bottom:103px}
+ #journey #atlasMarch{top:110px}
+ #journey #roadName{display:block}
+ #journey .places{display:flex;max-width:70vw}
+}
 </style>
 <div id="journey">
  <div class="top">
   <div><div class="kicker">Spring 1526 &nbsp; / &nbsp; The campaign</div>
    <h1>Roads to Panipat</h1>
    <div class="places"><button id="lodi" aria-pressed="true"><i class="dot"></i>Ibrahim Lodi</button><button id="babur" aria-pressed="false"><i class="dot"></i>Babur</button>
-    <button id="both" aria-pressed="false">Both armies</button><button id="panipatCity" aria-pressed="false">Explore Panipat</button></div>
+    <button id="both" aria-pressed="false">Both armies</button><button id="panipatCity" aria-pressed="false">Explore Panipat</button>
+    <select id="phaseMarch" aria-label="Jump to campaign phase"><option value="" disabled selected>Jump to phase</option>
+     <option value="0,-1">On the road</option><option value="111,3">Leave the road</option><option value="137,0">Pitch tents</option>
+     <option value="180,-1">Day 1 · Both camps</option><option value="190,6">Day 2 · Digging</option>
+     <option value="197,7">Day 3 · Bring carts</option><option value="205,8">Day 4 · The line</option>
+     <option value="213,6">Day 5 · Ditch and branches</option><option value="221,7">Day 6 · Link carts</option>
+     <option value="235,8">Day 7 · Defences</option>
+    </select></div>
    <div class="bar" id="exploreTools" hidden>
-    <select id="cityPlace" aria-label="Panipat locations"><option>Market street</option><option>Town well</option><option>Caravan yard</option><option>West gate</option><option>Above Panipat</option><option>Road to the camps</option></select>
+    <select id="cityPlace" aria-label="Panipat locations"><option>Market street</option><option>Town well</option><option>Caravan yard</option><option>West gate</option><option>Above Panipat</option><option>Road to the camps</option><option>Babur’s camp</option><option>Lodi’s camp</option><option>Ditch</option><option>Wagon line</option></select>
     <button id="townFly">Fly</button>
    </div>
   </div>
@@ -2605,10 +2922,10 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
   <div class="controls">
    <button id="playMarch">Pause</button>
    <button id="resetMarch" title="Restart journey" aria-label="Restart journey">↺</button>
-   <input type="range" id="progressMarch" min="0" max="150" step=".1" value="0" aria-label="Journey progress">
+   <input type="range" id="progressMarch" min="0" max="236" step=".1" value="0" aria-label="Journey progress">
    <output id="elapsedMarch"></output>
    <select id="paceMarch" aria-label="Playback speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
-   <select id="shotMarch" aria-label="Choose a camera"><option>Lead column</option><option>Roadside</option><option>Among the ranks</option><option>High above</option><option>Rear guard</option><option>Facing the other army</option></select>
+   <select id="shotMarch" aria-label="Choose a camera"><option>Lead column</option><option>Roadside</option><option>Among the ranks</option><option>High above</option><option>Rear guard</option><option>Facing the other army</option><option>Ditch crews</option><option>Cart crews</option><option>Defences from above</option></select>
    <button id="qualityMarch">Detail · Low</button>
   </div>
   <div class="help" id="marchHint">Drag to orbit · Scroll to zoom · Space to pause · M for map</div>
@@ -2618,6 +2935,8 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
   <p>Follow Ibrahim Lodi north from the Delhi region, or join Babur near Shahabad. Switch armies at any point. Press V for a view of both columns and their camps.</p>
   <p>The map compresses the journeys into one timeline. It shows approximate routes and separate arrival points. The two columns did not necessarily leave or camp on the same days.</p>
   <p>The 3D scenes show representative groups travelling at walking pace through an illustrative landscape. The map covers the longer distances between towns. The journey stops before battle.</p>
+  <p>Use Jump to phase to follow the columns into camp. Each camp day lasts eight seconds at 1×. Choose Explore Panipat to walk through either camp at the current point in time.</p>
+  <p>In the <a href="https://www.gutenberg.org/files/44608/44608-h/44608-h.htm" target="_blank" rel="noopener">Bābur-nāma</a>, Babur describes preparations before reaching Panipat, with carts across the front, a ditch and branches on his left and the town on his right. The seven-day sequence, work parties, camp spacing and cart counts here illustrate that account. The exact daily schedule is unknown.</p>
   <p>Choose Both armies for a shared view. The 3D scene compresses the distance between the two forces. The Panipat market, well and caravan yard are illustrative.</p>
   <p>Drag to look around. Use the wheel or pinch to zoom. Keys 1–6 select cameras. Camera 6 faces the other army. B and L switch armies. Press P to explore Panipat. Walk with WASD or the arrows. Fly with F and change height with Q and E.</p>
   <p>Route references include <a target="_blank" rel="noopener" href="https://ignca.gov.in/Asi_data/78099.pdf#page=147">Haryana, Ancient and Medieval</a> and the project’s Delhi–Panipat route study.</p>
@@ -2626,4 +2945,4 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
 </div>
 <script>field183.start()</script></html>
 
-<!-- RoadsToPanipat build 35678BFB2C4B974E -->
+<!-- RoadsToPanipat build A097402176DF712E -->
