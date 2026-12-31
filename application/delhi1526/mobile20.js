@@ -16,7 +16,11 @@ body.phone20{overscroll-behavior:none;user-select:none;-webkit-user-select:none;
 .phone20 #scene,.phone20 #pad20,.phone20 #keys20 button{touch-action:none}
 .phone20 header{inset:4px var(--edge) auto!important;padding:4px!important;gap:4px!important;justify-content:center;max-height:31dvh;overflow:auto}
 .phone20 header>*{min-height:34px;box-sizing:border-box}
-.phone20:not(.menus20) header>:not(#back,#walk,#fly,#menu20,#help),.phone20 header b,.phone20 footer,.phone20 #bearing,.phone20:not(.menus20) :is(#clock,#period7,#reachBar,#guide10){display:none!important}
+.phone20:not(.menus20) header>:not(#atlasHome,#back,#walk,#fly,#menu20,#help),.phone20 header b,.phone20 footer,.phone20 #bearing,.phone20:not(.menus20) :is(#clock,#period7,#reachBar,#guide10){display:none!important}
+@media(max-width:440px){
+ .phone20:not(.menus20) header{gap:3px!important}
+ .phone20:not(.menus20) header>*{padding:4px 5px!important;font-size:11px!important}
+}
 .phone20 #radar{top:55px!important;right:var(--edge)!important;width:59px!important;height:59px!important;bottom:auto!important;pointer-events:auto}
 .phone20 #caption{left:var(--edge);top:56px;width:50vw;pointer-events:none}
 .phone20 #guide{position:fixed!important;inset:8px var(--edge) auto!important;max-height:88dvh!important;overflow:auto;z-index:55!important;width:auto!important}
