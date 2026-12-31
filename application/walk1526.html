@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delhi • April 1526 · V4</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#27382e;color:#fff4d9;font:14px system-ui;overflow:hidden}
+#scene{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+header,#guide,#clock,footer,#bearing,#caption,dialog,#message{position:fixed;background:#102e2bed;border:1px solid #ffe6b241;border-radius:10px;box-shadow:0 4px 20px #23170533;z-index:3}
+header,#clock,footer{display:flex;align-items:center;gap:6px;padding:7px;flex-wrap:wrap}
+header{left:14px;top:14px;right:14px}
+header b{font:20px Georgia;letter-spacing:1px;padding:0 9px;color:#ffda95}
+button,select{border-radius:6px;color:inherit;background:#23423c;border:1px solid #cfddc942;font:inherit;padding:7px 9px;cursor:pointer;max-width:100%}
+.on,button:hover,#back{background:#f2cf91;color:#1e322e}
+#visit{max-width:220px}
+#clock{left:14px;bottom:54px}#hour{width:100px}#stamp{font-variant-numeric:tabular-nums}#date26{color:#ffe0a3}
+input{accent-color:#efbe78}
+footer{bottom:9px;left:14px;right:14px;justify-content:space-between;font-size:12px}
+#bearing{bottom:54px;right:14px;padding:8px;font-size:12px}
+#radar{position:fixed;right:16px;top:100px;width:116px;height:116px;border:2px solid #fff0cf;border-radius:50%;z-index:2;cursor:zoom-in}
+#caption{left:14px;top:100px;max-width:min(350px,55vw);padding:10px 14px;pointer-events:none;color:#deead9;font-size:13px;line-height:1.5}
+#caption b{display:block;font:22px Georgia;color:#ffe1ab;margin:3px 0 6px}
+#caption:empty,#message:empty{display:none}
+#guide{right:14px;top:90px;max-height:75vh;overflow:auto;width:315px;padding:18px;line-height:1.6;z-index:8}
+#guide label{display:block;margin-bottom:6px}#close,#exitMap{float:right}
+#message{top:45%;left:50%;transform:translateX(-50%);padding:12px}
+dialog{margin:auto;width:min(96vw,920px);color:inherit;padding:14px}
+dialog::backdrop{background:#1024219c}dialog strong{font:22px Georgia}
+#plan{width:100%;display:block;height:64dvh;cursor:crosshair;border-radius:6px;margin:12px 0}
+small{font-size:12px;color:#e4d4b0}
+@media(max-width:1050px){header{font-size:12px}header b{display:none}button,select{padding:6px}#caption,#radar{top:110px}}
+@media(max-width:700px){#caption{font-size:11px}#caption b{font-size:16px}#clock{font-size:11px}#hour{width:85px}dialog{font-size:11px}#plan{height:55dvh}}
+</style>
+<canvas id="scene"></canvas>
+<header>
+<b>DELHI · APRIL 1526</b>
+<select id="year7" aria-label="Era"><option value="-5000">5000 BCE</option><option value="1100">1100 CE</option><option selected value="1526">1526 CE</option></select>
+<select id="visit" aria-label="Destinations"></select>
+<button id="back">Map · M</button><button id="walk">Walk</button><button id="fly">Fly</button><button id="wide">12 km</button>
+<select id="preset" aria-label="Graphics"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select>
+<button id="help">Options</button><button id="full">⛶</button>
+</header>
+<canvas id="radar" width="232" height="232" aria-label="Local plan"></canvas>
+<div id="caption"></div><div id="message">Loading Delhi…</div>
+<div id="clock"><button id="cycle">▶</button><button id="date26" title="Change April date">15 Apr</button><span id="stamp"></span><small>IST</small><input type="range" id="hour" min="0" max="23.99" step=".01" aria-label="Time"><button id="sound">Sound off</button></div>
+<div id="bearing"></div>
+<aside id="guide" hidden><button id="close">×</button><strong>Delhi under Ibrahim Lodi</strong>
+<p>Drag to look. WASD to move, Shift to hurry. Fly with E / Q or the wheel. M opens the atlas. I recalls the nearest site note.</p>
+<label for="april">April 1526 · Julian date</label>
+<input type="range" min="1" max="20" value="15" id="april" style="width:97%"><small id="daylight26"></small>
+<p id="scenario26"></p>
+<label>Street population <select id="crowd26"><option value=".62">Sparse</option><option selected value="1">Typical</option><option value="1.45">Busy</option></select></label>
+<label><input id="canopy26" type="checkbox" checked> Inferred Qutb summit canopy</label>
+<label><input id="life" type="checkbox" checked> Street life</label>
+<label><input id="shade" type="checkbox" checked> Sun shadows</label>
+<label><input id="animate" type="checkbox" checked> Animate environment</label>
+<label><input id="trees" type="checkbox" checked> Vegetation</label>
+<p>Delhi before Panipat. Everyday details draw on roughly 1520–1530. The date slider explores possible changes in activity. The river, roads, villages and wall outlines are estimates. The map can compare area-adjusted boundaries with the original study. Buildings, people and planting are illustrative. The base relief still includes modern features.</p>
+<button id="reset">Return to selected view</button></aside>
+<dialog id="atlas26"><button id="exitMap">Close</button><strong>Delhi · 1526</strong> <button id="scale26">Local view</button> <label><input id="reference" type="checkbox"> Original outlines</label>
+<canvas id="plan"></canvas><small>North up · Brown squares show possible villages in the 100 km view. Select a gold site to visit or click open land to fly. Dashed tracks, blue water and shaded boundaries are estimates.</small></dialog>
+<footer><span id="readout"></span><span id="grade"></span><span id="perf"></span></footer>
+<div hidden><button id="bank"></button><button id="jheel"></button><select id="course"></select><input id="human" type="checkbox"><input id="water" type="checkbox" checked><input id="spike" type="checkbox"><input id="climate" value="1"></div>
+<script src="delhi1526/sky3.js?v=A3873831CF5CA8FA"></script><script src="delhi1526/flora3.js?v=3A7083DCCA7E0852"></script>
+<script src="delhi1526/lodi-map.js?v=9CCBE55909968F89"></script><script src="delhi1526/lodi.js?v=8764586CE3EA4CAA"></script>
+<script src="delhi1526/lodi-april.js?v=CCE3CCEC36856E22"></script><script src="delhi1526/district10.js?v=E54181B199F7004A"></script><script src="delhi1526/life15.js?v=E6F2231DFF808F84"></script>
+<script src="delhi1526/stone7.js?v=5C5AE6CA67CEC3F2"></script><script src="delhi1526/lodi-forts.js?v=7DFF74696E4CB289"></script><script src="delhi1526/lodi-city.js?v=8549086DB9895EAD"></script>
+<script src="delhi1526/bce5000-v5/walk3.js?v=B06A7B674391683B"></script><script src="delhi1526/mobile20.js?v=1FA28024EDF71FA9"></script>
+</html>
+
+<!-- Delhi1526 build BACA9A905788C84A -->
