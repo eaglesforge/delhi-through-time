@@ -18,6 +18,8 @@
 .wind-link em{font:650 10px system-ui;letter-spacing:2px;color:#ffd28b}
 .wind-link span{font-size:14px;color:#e1ebdd}
 @media(max-width:610px){.wind-link{background-position:65% center;text-shadow:0 1px 5px #000}.wind-link span{max-width:56%}.wind-link b{font-size:24px}}
+.river-link{background-image:linear-gradient(90deg,#122e30 2%,#102b2ae0 34%,#132e2e08 81%),url('./application/river/cover.jpg?v=B1BB01FE17571523');background-position:center;background-size:cover}
+@media(max-width:600px){.river-link{background-position:69% center}.river-link span{max-width:70%}}
 </style><main><header>◈ DELHI &nbsp; / &nbsp; 3D ATLAS</header>
 <h1>Delhi Through Time</h1><p>Choose a starting point. Switch centuries as you explore on foot or from the air.</p>
 <div class="cards"><button type="button" aria-pressed="false" data-year="-5000">
@@ -30,6 +32,7 @@
 <strong>1526 CE</strong><small>Ibrahim Lodi’s Delhi · April</small></button></div>
 <div class="row"><label>Graphics <select id="quality"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High</option></select></label><button id="go">Explore Delhi &nbsp; →</button></div>
 <a class="wind-link" href="./application/wind/?v=4623A5DFED4B71F2"><em>5000 BCE – 2020 &nbsp; / &nbsp; 36 CHAPTERS</em><b>Delhi on the Wind →</b><span>Watch Delhi grow from riverside camps to Metro lines</span></a>
+<a class="wind-link river-link" href="./application/river/?v=EDA8DB115CBEAA0F"><em>YAMUNA ATLAS &nbsp; / &nbsp; 38 CHAPTERS</em><b>The Making of Delhi →</b><span>Follow seven cities and a shifting river from 5000 BCE to 2020</span></a>
 <details><summary>Controls and performance</summary><p>Use W A S D to move, drag to look around and press M for the map. Choose Fly for an aerial view. Use the time slider to see the city after dark. A laptop with WebGL 2 works best. Choose Low if movement feels slow.</p></details>
 <footer><span>These scenes interpret historical and landscape evidence. River courses, settlements, interiors and daily life are partly imagined.</span> Created by Kunal</footer></main>
 <nav class="panipat-feature" aria-label="Panipat 1526">
@@ -62,4 +65,4 @@ document.querySelector('#go').onclick=()=>{const year=document.querySelector('[a
 </script><script src="./application/mobile20.js?v=DFD7B7A0F3E5E385"></script></html>
 
 <!-- delhi1526-launch -->
-<!-- DelhiHome build E046A4DA0FCFCFE3 -->
+<!-- DelhiHome build DFF7037134C539E9 -->

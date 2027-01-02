@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="audio-version" content="8530E222B63BD7D4">
+<title>The Making of Delhi · River Atlas</title>
+<link rel="stylesheet" href="atlas.css?v=33ACE9B480C240CD">
+</head>
+<body>
+<header>
+<a class="home" href="../../" aria-label="Home" title="Home">←</a>
+<strong>The Making of Delhi</strong>
+<span class="sub">Yamuna atlas</span>
+<div class="voiceBar">
+ <button id="voice" type="button" aria-pressed="true" title="Toggle narration">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="muted" d="m16 9 6 6m0-6-6 6"/></svg>
+  <span>Narration on</span>
+ </button>
+ <button id="voiceMenu" title="Narration settings" aria-label="Narration settings" aria-expanded="false" aria-controls="voicePanel">▾</button>
+</div>
+<div class="tools">
+<button id="riverTour">River tour</button>
+<button id="seven">Explore ▾</button>
+<button id="region" title="Show the full region">Region</button>
+<button id="compare">Compare</button>
+<button id="layers">Layers</button>
+<button id="info" aria-label="About the atlas" title="About the atlas">i</button>
+</div>
+</header>
+<main>
+<section id="voicePanel" aria-label="Narration settings" hidden>
+ <div class="row"><strong>Narration</strong><button id="hideVoice" aria-label="Close narration settings">×</button></div>
+ <label>Volume <input id="volume" type="range" min="0" max="100" value="100"></label>
+ <label><input type="checkbox" id="transcript" checked> Show the spoken text</label>
+ <label>Voice speed<select id="rate"><option value="0.8">Slower · 0.8×</option><option value="1">Normal · 1×</option><option value="1.2">Faster · 1.2×</option><option value="1.5">Fast · 1.5×</option></select></label>
+ <p>English AI narration. Each scene waits for the voice to finish. Map speed controls travel between scenes.</p>
+ <button id="restartVoice" class="primary">Listen from the start of this stop</button>
+</section>
+<canvas id="map" aria-label="Oblique map of Delhi. Drag to pan and scroll to zoom. Use the chapter list to visit a site."></canvas>
+<div id="split" hidden><div id="line"></div><input type="range" value="55" min="5" max="95" aria-label="Move comparison divider"><span>2020</span></div>
+<article>
+<div class="meta"><span id="period"></span><button id="fold" aria-label="Collapse story" title="Collapse story">−</button></div>
+<div id="ruler"></div><h1></h1>
+<div id="reading" hidden><span id="sectionName"></span><span id="position"></span></div>
+<p id="body"></p><p id="voiceError" role="alert" hidden></p>
+<div id="sides" hidden></div>
+<button id="survivors" hidden>Explore surviving forts ↗</button>
+<div class="row"><button id="detail">Details ↗</button><button id="again" title="Replay change at this site">↻ Replay</button><button id="focus" title="Zoom to the story location">Locate ◎</button></div>
+</article>
+<aside hidden>
+<strong>Map layers</strong>
+<label><input id="names" type="checkbox" checked> Place names</label>
+<label><input id="settled" type="checkbox" checked> Homes &amp; workshops</label>
+<label><input id="farms" type="checkbox" checked> Fields, scrub &amp; villages</label>
+<label><input id="forces" type="checkbox" checked> Armies &amp; siege damage</label>
+<label><input id="routes" type="checkbox" checked> Roads &amp; rail</label>
+<label><input id="traces" type="checkbox"> River traces</label>
+<label><input id="wet" type="checkbox"> Monsoon scenario</label>
+<label><input id="lock" type="checkbox"> Keep this viewpoint</label>
+<button id="reset">Reset layers</button>
+</aside>
+<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="full" aria-label="Fullscreen" title="Fullscreen">⛶</button></div>
+<div id="legend" hidden><span>─ ─  Mughal riverfront</span><span>─ ─  Modern course</span><span id="extra">─ ─  Early alternative</span></div>
+<div id="notice" role="status"></div>
+<div id="credit">Illustrated reconstruction · Approximate courses</div>
+</main>
+<footer>
+<div class="timeline"><input id="scrub" aria-label="Historical timeline" type="range" min="0" step=".005"><div id="ticks"></div></div>
+<div class="controls">
+<button id="browse">☰ &nbsp; <span id="count"></span></button>
+<div class="transport">
+<button title="Previous chapter" aria-label="Previous chapter" id="prev">‹</button>
+<button id="play">▶ &nbsp; Play</button>
+<button title="Next chapter" aria-label="Next chapter" id="next">›</button>
+<button id="speed" title="Playback speed">1×</button>
+</div>
+<button id="start">Watch from 5000 BCE ↻</button>
+</div>
+</footer>
+<dialog aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close">×</button></div><div id="content"></div></dialog>
+<script src="ground.js?v=701D3FFD80B803EC"></script>
+<script src="history.js?v=878F4C1D5B51CC4A"></script>
+<script src="stories.js?v=513F86ACF46245DC"></script>
+<script src="land.js?v=1F8986D5F8C399C5"></script>
+<script src="city.js?v=975D7B0DEFD6E97C"></script>
+<script src="landscape.js?v=7E941598B0169D67"></script>
+<script src="guide.js?v=B53A0F0B3AD92303"></script>
+<script src="narration.js?v=9F9AD752B81FC60E"></script>
+<script src="atlas.js?v=78D258ACDA2F89CD"></script>
+</body></html>
+
+<!-- MakingOfDelhi build EDA8DB115CBEAA0F -->
