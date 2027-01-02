@@ -39,7 +39,7 @@ C.person15=(api,x,y,z,role,id,angle,phase,color,dist)=>{
  tube([0,0,.06],[0,0,.92],.21,.145,skirt,4);tube([0,0,.89],[0,0,1.41],.16,.25,coat,5);
  oval(0,0,1.545,.13,.115,.18,skin,4);return
  }
- const head=1.58+bob,porter=role==='Porter'||role==='Water carrier',work=/Weaver|Cook|Potter|seller|Groom|Scribe/.test(role);
+ const head=1.58+bob,porter=role==='Water carrier'||(role==='Porter'&&!window.Lodi),work=/Weaver|Cook|Potter|seller|Groom|Scribe/.test(role);
  for(let side of [-1,1]){
  let stride=side*walk*.277,lift=moving?Math.max(0,-side*cos(phase))*.143:0;
  let hip=[side*.102,0,.89+bob],knee=[side*.108,stride*.53+.074+lift,.51+lift*.55],heel=[side*.122,stride,.092+lift];
@@ -47,6 +47,15 @@ C.person15=(api,x,y,z,role,id,angle,phase,color,dist)=>{
  tube([heel[0],heel[1]-.05,heel[2]-.024],[heel[0],heel[1]+.16,heel[2]-.043],.071,.059,0x4b3020,5,0,.56);
  let shoulder=[side*.196,.004,1.37+bob],elbow=[side*.26,-stride*.74-.018,1.10+bob],hand=[side*.245,-stride+.073,.877+bob];
  if(work){elbow=[side*.255,.12,1.14];hand=[side*.138,.36,1.04+.115*sin(elapsed*3+side)]}
+ if(role==='Boatman'){
+  const pull=sin(elapsed*1.9);
+  hand=[side*.21,.36+.13*pull,1.09+side*.19];
+  elbow=[side*.31,.12+.1*pull,1.01+side*.1];
+  if(side===1){
+   tube([.34,hand[1],1.4],[-1.84,hand[1],-.58],.032,.037,0x71442b);
+   tube([-1.64,hand[1],-.4],[-2.06,hand[1],-.78],.066,.13,0x875a36,6,0,.46)
+  }
+ }
  if(role==='Groom'&&side>0){
  let s=sin(elapsed*2.8+id);
  elbow=[.31,.23,1.24+.1*s];hand=[.19,.53,1.3+.14*s];
@@ -130,6 +139,7 @@ C.wildlife=(api,H,X,Y)=>{
  }
  tube([0,-.45,.878],[.12*sin(t+i),-.621,.34],.048,.019,black)
  }
+ if(C.herdRoute)return C.herdRoute(animal,X,Y,t);
  for(let i=0;i<9;i++)animal(198+i%3*7+2*sin(t*.21+i),302+Math.floor(i/3)*7+2*cos(t*.21+i),i,-t*.21-i+PI*.5,i%4===1?1:0);
  for(let i=0;i<3;i++)animal(244+i*2.7,548+sin(i+t*.15),i,-.18,2);
  if(hour>5&&hour<19){

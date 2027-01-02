@@ -21,8 +21,9 @@ for(let size=8,gain=.52;size<=256;size*=2,gain*=.52){
 }
 const stars=Array.from({length:920},()=>[tau*rnd(),rnd()*1.4,.32+.68*rnd()]);
 window.drawSky=function({rgb,w,h,line,yaw,f,time=0,hour=12,quality=1}){
- const a=(hour-12)*tau/24,lat=.4994,up=Math.cos(a)*Math.cos(lat);
- const sunAz=Math.atan2(-Math.sin(a),-Math.cos(a)*Math.sin(lat)),rel=sunAz-yaw;
+ const solar=window.Lodi?.sunAt(hour);
+ const a=(hour-12)*tau/24,lat=.4994,up=solar?.up??Math.cos(a)*Math.cos(lat);
+ const sunAz=solar?Math.atan2(solar.east,solar.north):Math.atan2(-Math.sin(a),-Math.cos(a)*Math.sin(lat)),rel=sunAz-yaw;
  const sunX=Math.sin(rel),forward=Math.cos(rel),sunY=Math.max(0,up);
  const day=smooth(clamp((up+.13)/.43)),twilight=Math.exp(-((up-.02)**2)/.018);
  const light=.105+.895*smooth(clamp((up+.115)/.6))**.55;

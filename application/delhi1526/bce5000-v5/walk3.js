@@ -52,7 +52,7 @@ function elev(i,j){
  return (byte(i,j,off)+256*byte(i,j,off+1))*.1
 }
 async function grid(path,length){
- let r=await fetch('../tiles/'+path+'.bin?v=44');if(!r.ok)throw Error(path);
+ let r=await fetch('../tiles/'+path+'.bin?v=62DE383565644A00');if(!r.ok)throw Error(path);
  let b=await r.arrayBuffer();if(b.byteLength!==length)throw Error(path);return b
 }
 function load(){
@@ -304,7 +304,7 @@ async function init(){
   riverInfo={tiles:[]};
   Lodi.start();resize();requestAnimationFrame(frame);return
  }
- riverInfo=await(await fetch('../data/5000BCE.json?v=44')).json();let {points}=await(await fetch('../catalog.json')).json();
+ riverInfo=await(await fetch('../data/5000BCE.json?v=62DE383565644A00')).json();let {points}=await(await fetch('../catalog.json?v=62DE383565644A00')).json();
  source=points.map(r=>r.properties).filter(p=>p.inside_aoi!==false);
  let a=+query.get('e'),b=+query.get('n');
  if(!a||!b){let p=source.find(p=>p.id===32);a=p.east43;b=p.north43}

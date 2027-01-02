@@ -124,7 +124,7 @@ function setEra(on){
  if(medieval!==on){if(!flying)zoom=1.7;prev=null;up=false;site='';stop();document.body.animate([{opacity:.25},{opacity:1}],350)}
  medieval=on;document.body.classList.toggle('tomara',on);if($('fort7'))$('fort7').hidden=!on;
  if(on){$('places').insertAdjacentHTML('afterbegin',$('places').querySelector('[value="lal"]')?'':'<option value="lal" disabled>Lal Kot</option>');$('places').value="lal";if($('human').checked)priorHuman=true;$('human').checked=false}else { $('human').checked=priorHuman;$('places').querySelector('[value="lal"]')?.remove() }
- $('desc7').textContent=eras[+on][3];$('year7').value=+on;$('before7').disabled=!on;$('after7').disabled=on;
+ $('desc7').textContent=eras[+on][3];$('year7').value=+on;$('before7').disabled=!on;$('after7').disabled=on&&$('year7').length<3;
  document.querySelector('header b').textContent=on?'LAL KOT · 1100 CE':'DELHI · 5000 BCE';document.title=eras[+on][2]+' | River & Ridge';
  $('fortMap').hidden=true;groundCache=null;lastRadar='';dirty=true
 }
@@ -200,8 +200,16 @@ if(town?.country){
 $('zones7').onchange=$('evidence7').onchange=plan;$('close7').onclick=mapToggle;
 if(!town)$('help').insertAdjacentHTML('beforebegin','<a href="walk10.html">Open V10 city</a>');
 $('collapse7').onclick=()=>{$('collapse7').textContent=$('period7').classList.toggle('fold')?'⌃':'⌄'};
-$('year7').onchange=()=>{setEra(!!+$('year7').value);$('year7').blur()};
-$('before7').onclick=()=>setEra(false);$('after7').onclick=()=>setEra(true);
+if(location.pathname.endsWith('walk15.html')){
+ $('year7').add(new Option('1526 CE · Lodi Delhi',2));
+ $('after7').disabled=false;
+}
+function toLodi(){
+ const [x,y]=pos();
+ location.href='walk1526.html?'+new URLSearchParams({year:1526,e:E+x,n:N+y,dir:yaw,tilt:pitch,alt:zoom,walk:+!flying,clock:hour,quality:detail})
+}
+$('year7').onchange=()=>{if($('year7').value==='2')return toLodi();setEra(!!+$('year7').value);$('year7').blur()};
+$('before7').onclick=()=>setEra(false);$('after7').onclick=()=>medieval&&$('year7').length>2?toLodi():setEra(true);
 $('visit7').onclick=()=>{stop();visit7(1)};$('jump7').onclick=()=>{stop();visit7(+$('spots7').value)};
 $('spots7').onchange=()=>{$('jump7').click();$('spots7').blur()};
 $('tour7').onclick=toggle;$('door7').onclick=door;
@@ -211,7 +219,7 @@ addEventListener('keydown',ev=>{
  if(ev.repeat||/INPUT|SELECT/.test(ev.target.tagName))return;
  if(ev.key==='Escape'||['w','a','s','d'].includes(ev.key))stop();
  if(!medieval&&!$('worldMap')?.hidden)return;
- let action={'[':()=>setEra(false),']':()=>setEra(true),...(medieval?{m:mapToggle,o:door,t:toggle,escape:()=>{$('fortMap').hidden=true;document.body.classList.remove('clean')}}:{})}[ev.key.toLowerCase()];
+ let action={'[':()=>setEra(false),']':()=>$('after7').click(),...(medieval?{m:mapToggle,o:door,t:toggle,escape:()=>{$('fortMap').hidden=true;document.body.classList.remove('clean')}}:{})}[ev.key.toLowerCase()];
  if(action){ev.preventDefault();ev.stopImmediatePropagation();action()}
 },true);
 addEventListener('resize',()=>{if(!$('fortMap').hidden)plan()});
@@ -265,7 +273,11 @@ frame=now=>{
  if(medieval&&!query.has('e'))visit7(town?23:1);
  if(query.has('view')&&dest[+query.get('view')])visit7(+query.get('view'));
  if(town?.craft&&dest[+query.get('view')]?.[0]==='Market at dusk'&&!query.has('clock'))$('hour').value=hour=17.8;
- if(query.has('dir'))yaw=+query.get('dir')
+ if(query.has('dir'))yaw=+query.get('dir');
+ if(query.has('alt')&&query.get('walk')!=='1'){
+  zoom=clamp(+query.get('alt'),4,ceiling);pitch=clamp(+query.get('tilt'),-1.04,.4);
+  $('hour').value=hour=clamp(+query.get('clock'),0,23.99);load()
+ }
  if(town&&query.get('walk')==='1'){
  flight(false);
  if(town.craft&&medieval&&!query.has('view')){

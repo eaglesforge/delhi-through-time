@@ -61,7 +61,7 @@ function installExplorer(){
   c.fillStyle='#223d35';c.fillRect(0,0,W,H);
   const water=['A','B'][course]+['dry','base','wet'][season];
   for(const key of ['terrain',...(course<2&&showWater?[water+(side<1550?'-overview':'')]:[])]){
-   let img=images[key];if(!img){img=images[key]=new Image();img.onload=paint;img.src='../tiles/bce5000/'+key+'.png?v=44'}
+   let img=images[key];if(!img){img=images[key]=new Image();img.onload=paint;img.src='../tiles/bce5000/'+key+'.png?v=62DE383565644A00'}
    if(img.naturalWidth)c.drawImage(img,x,y,side,side)
   }
   c.font='bold 12px system-ui';c.lineWidth=3;c.strokeStyle='#fff5df';c.lineJoin='round';
@@ -70,7 +70,7 @@ function installExplorer(){
   const z=clamp(Math.ceil(Math.log2(side/256)),0,4),count=2**z,tile=side/count;
   for(let i=Math.max(0,Math.floor(-x/tile));i<Math.min(count,(W-x)/tile);i++)
    for(let j=Math.max(0,Math.floor(-y/tile));j<Math.min(count,(H-y)/tile);j++){
-    const url='../tiles/elevation/'+z+'/'+i+'/'+j+'.png';
+    const url='../tiles/elevation/'+z+'/'+i+'/'+j+'.png?v=62DE383565644A00';
     if(!images[url]){const img=images[url]=new Image();img.onload=paint;img.src=url}
     if(images[url].naturalWidth)c.drawImage(images[url],x+i*tile,y+j*tile,tile+.4,tile+.4)
    }

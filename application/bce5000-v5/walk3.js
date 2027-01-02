@@ -28,6 +28,7 @@ let rivers=[],gullies=[],course=0,riverInfo,showWater=true,site='',detail=1,hour
 const waterAt=(i,j,k=0)=>{
  const a=rivers[(j>>9)*7+(i>>9)];
  if(!a||course===2)return 0;
+ if(a.april)return a.data[((j&511)*512+(i&511))*2+k];
  const p=(((j&511)*512+(i&511))*4)+course*2,v=a.data[p+k];
  if(i<1300&&a.data[p+1]>=218)return k?v:Math.max(1,v-(2-season)*3);
  return v
@@ -43,7 +44,7 @@ function runoff(x,y){
 }
 function elev(i,j){
  const a=rivers[(j>>9)*7+(i>>9)];
- if(a&&course<2){
+ if(a&&!a.april&&course<2){
   const p=((j&511)*512+(i&511))*2+course,z=a.z[p];
   if(z!==0&&i<1300&&a.data[p*2+1]>=218)return z-.1*(showWater?Math.min((2-season)*3,a.data[p*2]-1):a.data[p*2]-1);
   if(z!==0)return showWater?z:z-Math.max(0,a.data[p*2]-1)*.1
@@ -51,7 +52,7 @@ function elev(i,j){
  return (byte(i,j,off)+256*byte(i,j,off+1))*.1
 }
 async function grid(path,length){
- let r=await fetch('../tiles/'+path+'.bin?v=44');if(!r.ok)throw Error(path);
+ let r=await fetch('../tiles/'+path+'.bin?v=62DE383565644A00');if(!r.ok)throw Error(path);
  let b=await r.arrayBuffer();if(b.byteLength!==length)throw Error(path);return b
 }
 function load(){
@@ -63,7 +64,9 @@ function load(){
   pending.add(id);
   let key=id%7+'_'+(id/7|0),river=riverInfo.tiles.includes(key);
   Promise.all([grid('bce5000/t_'+key,2097152),grid('gullies/'+key,262144),...(river?[grid('bce5000/'+key,1048576),grid('bce5000/h_'+key,2097152)]:[])]).then(([b,g,a,z])=>{
-   revision++;atlas[id]=new Uint8Array(b);gullies[id]=new Uint8Array(g);if(a)rivers[id]={data:new Uint8Array(a),z:new Float32Array(z)};dirty=true
+   revision++;atlas[id]=new Uint8Array(b);gullies[id]=new Uint8Array(g);if(a)rivers[id]={data:new Uint8Array(a),z:new Float32Array(z)};
+   if(window.Lodi)rivers[id]=Lodi.prepareTile(id,atlas[id]);
+   dirty=true
   }).catch(e=>{$('message').textContent='Missing field data: '+e.message}).finally(()=>pending.delete(id))
  }
 }
@@ -99,8 +102,15 @@ function render(){
   for(let i=0;i<depth.length;i++)if(depth[i]!==Infinity)pixels[i]=base[i];
  }else{
  const lum=.13+.87*light,heat=light*(1-sunY);
+ const solar=window.Lodi?.sunAt(hour);
  const nearRiver=course<2,coarse=[1.5,1,.78][detail];
- for(let d=Math.max(.7,(zoom-220)*.32);d<far;d+=coarse*(d>2200?Math.min(49,Math.max(22,d*.003)):Math.min(26,.17+d*.022))){
+ // In flight, shorten near samples where one depth step spans several rows.
+ const aerial=window.Lodi&&zoom>30,spacing=2.3/(zoom*f);
+ function stride(d){
+  const step=coarse*(d>2200?Math.min(49,Math.max(22,d*.003)):Math.min(26,.17+d*.022));
+  return aerial?Math.min(step,Math.max(step*.26,d*d*spacing)):step
+ }
+ for(let d=Math.max(.7,(zoom-220)*.32);d<far;d+=stride(d)){
   let scale=f/d,fade=Math.min(1,(d/far)**1.17),u=1-fade;
   const du=cs/(cell*scale),dv=sn/(cell*scale);
   let x=px+sn*d/cell-du*w*.5,y=py-cs*d/cell-dv*w*.5;
@@ -115,7 +125,7 @@ function render(){
    let damp=bank>.05,sand=clamp((bank-.72)*3.8,0,1);
    let seep=season===2&&showWater?runoff(x,y):0;
    let channel=seep>0&&Math.abs(noise(x*1.7,y*1.7)-.5)<.062*seep;
-   let waterPixel=showWater&&((zoom<2000?wet>1.5:waterAt(Math.round(x),Math.round(y))>1)||channel);
+   let waterPixel=showWater&&((solar||zoom<2000?wet>1.5:waterAt(Math.round(x),Math.round(y))>1)||channel);
    let tone=.76+mixval(x,y,7)/540;
    let r,g,b;
    if(waterPixel){
@@ -138,9 +148,18 @@ function render(){
    if(zoom>100&&!waterPixel){
     const radius=zoom>1500?5:1;
     if(i>radius&&j>radius&&i<3333-radius&&j<3333-radius){
-     const east=elev(i+radius,j)-elev(i-radius,j),south=elev(i,j+radius)-elev(i,j-radius);
-     const azimuth=(hour-12)*Math.PI/12;
-     tone+=clamp((east*Math.sin(azimuth)-south*.45)*.064/radius,-.24,.22)*Math.min(1,zoom/600);
+     if(solar){
+      // Sample the continuous surface along the sun vector. Integer cell
+      // gradients left a visible 30 m checkerboard on the ridge.
+      const dx=solar.east*radius,dy=-solar.north*radius;
+      const slope=height(x-dx,y-dy)-height(x+dx,y+dy);
+      tone+=clamp(slope*.031/radius,-.19,.19)*Math.min(1,zoom/600);
+      if(d<1800)tone+=(noise(X*.064,Y*.064)-.5)*.079*(1-d/1800)
+     }else{
+      const east=elev(i+radius,j)-elev(i-radius,j),south=elev(i,j+radius)-elev(i,j-radius);
+      const azimuth=(hour-12)*Math.PI/12;
+      tone+=clamp((east*Math.sin(azimuth)-south*.45)*.064/radius,-.24,.22)*Math.min(1,zoom/600)
+     }
     }
     let woodland=canopy*clamp((noise(x*.044,y*.044)*.72+noise(x*.013,y*.013)*.28+c*.44-.58)*3,0,1)*(1-sand)*(1-rock);
     r*=1-.38*woodland;g*=1-.21*woodland;b*=1-.34*woodland;
@@ -193,8 +212,8 @@ function render(){
   }
  }
  if(typeof grove!=='undefined')grove.begin(eye,sn,cs,line,time,light);
- if(typeof grove==='undefined'||!grove.enabled)renderCamps(rgb,eye,sn,cs,line,.13+.87*light);
- smokeAndEmbers(rgb,eye,sn,cs,line,time);
+ if(!window.Lodi&&(typeof grove==='undefined'||!grove.enabled))renderCamps(rgb,eye,sn,cs,line,.13+.87*light);
+ if(!window.Lodi)smokeAndEmbers(rgb,eye,sn,cs,line,time);
  if(typeof riverLife==='function'&&!riverLife.failed){
   try{riverLife(rgb,eye,sn,cs,line,time,light)}
   catch(error){riverLife.failed=true;console.error('Yamuna detail layer',error);if($('reachText'))$('reachText').textContent='Camp detail unavailable'}
@@ -224,7 +243,7 @@ $('hour').oninput=()=>{hour=+$('hour').value;dirty=true};
 $('bank').onclick=()=>goSite('bank');$('jheel').onclick=()=>goSite('jheel');
 $('course').onchange=()=>{course=+$('course').value;historyMenu();if(site&&course<2){const enabled=$('human').checked;goSite(site);$('human').checked=enabled};dirty=true;$('course').blur()};
 $('close').onclick=()=>$('guide').hidden=true;
-$('preset').onchange=()=>{detail=+$('preset').value;quality=[.45,.68,1][detail];slow=0;resize();$('preset').blur()};
+$('preset').onchange=()=>{detail=+$('preset').value;quality=(window.Lodi?[.58,.78,1]:[.45,.68,1])[detail];slow=0;resize();$('preset').blur()};
 $('animate').onchange=()=>dirty=true;
 
 
@@ -262,7 +281,8 @@ function frame(now){
  if(dirty){lastDraw=now;
   dirty=false;let start=performance.now();render();let cost=performance.now()-start;
   frames++;if(now-mark>1300){$('perf').textContent=(1000*frames/(now-mark)).toFixed(1)+' fps · '+Math.round(cost)+' ms';mark=now;frames=0}
-  if(cost>[39,50,78][detail]&&quality>[.37,.43,.6][detail]&&++slow>3){slow=0;quality*=.85;resize()}
+  const floorQuality=(window.Lodi?[.46,.57,.7]:[.37,.43,.6])[detail];
+  if(cost>[39,50,78][detail]&&quality>floorQuality&&++slow>3){slow=0;quality=window.Lodi?Math.max(floorQuality,quality*.85):quality*.85;resize()}
  }
  requestAnimationFrame(frame)
 }
@@ -280,7 +300,11 @@ $('reset').onclick=()=>{if(site){goSite(site);return}[px,py]=home;yaw=py>1820?3.
 for(let k of ['climate','trees','spike','water'])$(k).onchange=()=>{season=+$('climate').value;showWater=$('water').checked;off=$('spike').checked?2:0;dirty=true;$(k).blur()};
 onresize=resize;
 async function init(){
- riverInfo=await(await fetch('../data/5000BCE.json?v=44')).json();let {points}=await(await fetch('../catalog.json')).json();
+ if(window.Lodi){
+  riverInfo={tiles:[]};
+  Lodi.start();resize();requestAnimationFrame(frame);return
+ }
+ riverInfo=await(await fetch('../data/5000BCE.json?v=62DE383565644A00')).json();let {points}=await(await fetch('../catalog.json?v=62DE383565644A00')).json();
  source=points.map(r=>r.properties).filter(p=>p.inside_aoi!==false);
  let a=+query.get('e'),b=+query.get('n');
  if(!a||!b){let p=source.find(p=>p.id===32);a=p.east43;b=p.north43}

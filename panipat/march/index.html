@@ -66,13 +66,31 @@ function program(v,f){
  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(p,s)}
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p
 }
-const uniforms='uniform vec3 eye,side,up,look,sun,haze; uniform vec2 lens;';
+const uniforms='uniform vec3 eye,side,up,look,sun,haze,airTone,climate,hearth; uniform vec2 lens;';
 const sky=program(`out vec2 uv;
 void main(){uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(uv,1.,1.);}`,uniforms+`
 in vec2 uv;out vec4 color;
-void main(){vec3 d=normalize(look+side*uv.x/lens.x+up*uv.y/lens.y);
-float g=max(0.,dot(d,sun));
-color=vec4(mix(haze,vec3(.37,.63,.76),smoothstep(-.05,.78,d.z)) +vec3(.22,.14,.065)*pow(g,15.)+vec3(1.,.8,.5)*smoothstep(.99982,.99992,g),1.);}`);
+float stars(vec2 a){
+ vec2 i=floor(a);
+ float r=fract(sin(dot(i,vec2(113.63,67.51)))*7151.76);
+ return step(.986,r)*max(0.,1.-length(fract(a)-.5)*3.5)*(.5+.5*r);
+}
+void main(){
+ vec3 d=normalize(look+side*uv.x/lens.x+up*uv.y/lens.y);
+ float g=max(0.,dot(d,normalize(sun))),night=climate.y;
+ vec3 zenith=mix(vec3(.26,.54,.72),vec3(.028,.056,.14),night);
+ vec3 base=mix(haze,zenith,smoothstep(-.09,.72,d.z));
+ float amber=1.-smoothstep(.25,.76,sun.z);
+ vec3 halo=mix(vec3(1.,.53,.19),vec3(.33,.55,.94),night);
+ base+=halo*(pow(g,11.)*.31+pow(g,120.)*.25)*(.46+.54*amber)*(1.-night*.78);
+ base+=mix(vec3(1.,.87,.52),vec3(.86,.94,1.),night)*smoothstep(.99972,.99989,g);
+ if(night>.01&&d.z>.03){
+  vec2 st=vec2(atan(d.x,d.y),asin(d.z))*119.;
+  base+=vec3(.96,.92,.84)*stars(st)*night*smoothstep(.035,.37,d.z);
+ }
+ color=vec4(base,1.);
+}
+`);
 // Sun projection onto a horizontal reference plane. Static geometry needs one bake per light setting.
 const shadowPass=program(`layout(location=0) in vec3 pos;
 uniform vec3 sun;
@@ -160,8 +178,12 @@ void main(){
   c*=mix(.54,1.,texture(footMap,uv).r);
  }
  c*=mix(vec3(1.06,.955,.835),vec3(1.),smoothstep(.21,.88,sun.z));
- float fog=1.-exp(-dist*.00049);
- color=vec4(mix(c,haze,fog),1.);
+ float fog=1.-exp(-dist*.00034);
+ 
+ vec3 delta=xyz-hearth;
+ float warm=(.83+.07*sin(climate.x*15.)) * climate.y * max(0.,1.-dot(delta,delta)*.018);
+ color=vec4(mix(c*(airTone+warm*warm*vec3(1.7,.72,.24)),haze,fog),1.);
+ 
 }`);
 const H=(x,y)=>2.8*sin(x*.0031+y*.0017)+1.6*cos(y*.005)+.46*sin(x*.012)*cos(y*.009)+.16*sin(y*.031+x*.017)+3*exp(-((x-590)**2+(y-170)**2)/85000);
 const road=y=>75+.18*y+54*sin(y*.003),cross=x=>-80+.31*x+26*sin(x*.006);
@@ -744,7 +766,7 @@ void main(){
  if(mat==6)col+=vec3(.45,.38,.27)*pow(max(dot(reflect(-sun,n),normalize(-d)),0.),18.);
  col+=rim*.036;
  col*=mix(vec3(1.08,.965,.865),vec3(1.),smoothstep(.21,.88,sun.z));
- pigment=mix(col,haze,1.-exp(-length(d)*.00049));
+ pigment=mix(col,haze,1.-exp(-length(d)*.00034));
  
 }`,`in vec3 pigment;out vec4 frag;
 void main(){frag=vec4(pigment,1.);}`);
@@ -1097,13 +1119,15 @@ canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>drag=n
 canvas.onwheel=e=>{e.preventDefault();if(flight){z=clamp(z*exp(clamp(e.deltaY*.002,-.6,.6)),2,1800);dirty=true}};
 window.onresize=()=>dirty=true;
 window.onblur=()=>{keys.clear();drag=null};
+
+const marchLight={};
 function render(){
  const w=canvas.clientWidth,h=canvas.clientHeight,m=lightDetail?min(1,960/w,680/h):min(1,1200/w,880/h);
  if(canvas.width!==Math.round(w*m)||canvas.height!==Math.round(h*m)){canvas.width=Math.round(w*m);canvas.height=Math.round(h*m)}
  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.DEPTH_BUFFER_BIT);
  const a=sin(yaw),b=cos(yaw),c=cos(pitch),d=sin(pitch),i=$('light').selectedIndex;
  const u={eye:[x,y,H(x,y)+z],look:[a*c,b*c,d],side:[b,-a,0],up:[-a*d,-b*d,c],sun:[[.85,-.39,.35],[.28,-.3,.91],[-.9,.31,.3]][i],haze:[[.91,.835,.71],[.82,.847,.82],[.98,.735,.52]][i]};
- bake(i,u.sun);
+ Object.assign(u,marchLight); bake(i,u.sun);
  const visible=hypot(x-army.x,y-groupY(),z)<6500;
  const drawFeet=false && false && visible&&shading&&footOK&&z<590;
  if(visible){if(drawFeet)drawGroup(u,true)}
@@ -1310,7 +1334,7 @@ void main(){
  c*=.655+.488*max(0.,dot(n,sun))+.103*n.z;
  c+=.047*pow(1.-abs(dot(n,normalize(-diff))),3.);
  c*=mix(vec3(1.08,.96,.856),vec3(1.),smoothstep(.22,.88,sun.z));
- pigment=mix(c,haze,1.-exp(-length(diff)*.00049));
+ pigment=mix(c*airTone,haze,1.-exp(-length(diff)*.00034));
 }`,`in vec3 pigment;out vec4 frag;
 void main(){frag=vec4(pigment,1.);}`);
 // Three meshes per viewing distance. The material and pose attributes are shared by a whole batch.
@@ -1791,7 +1815,7 @@ void main(){
  if(part.x>1.5&&body.w>.5)c=vec3(.166,.285,.268);
  c*=.66+.50*max(dot(n,sun),0.)+.09*n.z;
  c*=mix(vec3(1.07,.951,.84),vec3(1.),smoothstep(.25,.86,sun.z));
- pigment=mix(c,haze,1.-exp(-length(ray)*.00049));
+ pigment=mix(c*airTone,haze,1.-exp(-length(ray)*.00034));
 }`,`in vec3 pigment;out vec4 frag;
 void main(){frag=vec4(pigment,1.);}`);
 
@@ -2072,7 +2096,7 @@ vec3 w=base19.xyz+vec3(R*p.xy,p.z)*base19.w;
  if(tag19.x==2.)c=mix(vec3(.155,.099,.072),vec3(.521,.326,.185),kit19.z);
  if(tag19.x==3.)c=kit19.z>.65?team*1.27:vec3(.829,.735,.553);
  c*=kit19.y*(.63+.52*max(0.,dot(sun,n))+.07*n.z);
- shade19=mix(c,haze,1.-exp(-length(r)*.00049));
+ shade19=mix(c*airTone,haze,1.-exp(-length(r)*.00034));
 }`,`in vec3 shade19;out vec4 result19;void main(){result19=vec4(shade19,1.);}`);
 
 
@@ -2300,6 +2324,338 @@ function addUnit202(X,Y,eye,horse,side,angle,size,tone,variant,kit,phase,v,bow,h
  instance(b,X,Y,z,size,angle,phase,sat(v/.52),side,+horse,tone,variant,hit)
 }
 
+// All motions are functions of the journey clock so that pause and seek agree.
+const lamps=[];
+function lampAt(a,b,lit,high=0){
+ lamps.push([a,b,sole(a,b)+high,lit,high])
+}
+for(const team of [0,1])for(let lane=0;lane<10;lane++){
+ const b=laneY(team,lane);
+ for(let bay=0;bay<10;bay+=2){
+  const a=road(b)-347.5+bay*27.2;
+  lampAt(a,b+11.7,stopAt(lane,lane*51+(372-(road(b)-a))/5.64)+102)
+ }
+}
+for(let i=0;i<23;i++)for(const s of [-1,1]){
+ const a=530+i*7,b=cross(a)+s*8.1;
+ if(abs(a-610)>11&&blocked(a,b))lampAt(a-1.75,b-s*1.38,0,1.93)
+}
+for(const s of [-1,1])lampAt(452,cross(455)+s*4.35,0,4);
+const fireSite=t=>[road(laneY(t,4))-238.7,laneY(t,4)+11.7];
+let lightMode='auto',nearestFire=Infinity;
+function setMarchLight(sceneLight){
+ const d=campDay(),m=travel(),auto=lightMode==='auto';
+ const atFire=mode==='town'&&$('cityPlace').selectedIndex===10&&d>0;
+ const chosen=auto?(sceneLight||(atFire?'night':!d?'morning':d===7?'dusk':d%1<.28?'morning':d%1<.74?'noon':'dusk')):lightMode;
+ const i=chosen==='morning'?0:chosen==='noon'?1:2;
+ // Keep the final overview legible. Night is available at the hearth
+ // and through the lighting menu without obscuring distant landmarks.
+ const night=chosen==='night'?1:0;
+ const mix=(a,b)=>a.map((n,k)=>n+(b[k]-n)*night);
+ const haze=mix([[.94,.806,.628],[.78,.84,.84],[1,.647,.39]][i],[.115,.181,.294]);
+ const airTone=mix([[1.04,.983,.91],[1.03,1.02,.99],[1.07,.875,.758]][i],[.34,.455,.66]);
+ let hearth=[0,0,-200];nearestFire=Infinity;
+ for(const p of lamps){
+  if(m<p[3])continue;
+  const ds=(x-p[0])**2+(y-p[1])**2;
+  if(ds<nearestFire){nearestFire=ds;hearth=p.slice(0,3)}
+ }
+ $('light').selectedIndex=i;
+ Object.assign(marchLight,{airTone,haze,climate:[seconds,night,m],hearth})
+}
+// Warm lights share a depth-tested point batch. The glow shrinks in
+// perspective and disappears behind tent walls and town buildings.
+const lampShader=program(uniforms+`
+layout(location=0) in vec4 site;
+layout(location=1) in float hanging;
+uniform float pixels;
+out float fire;
+out float strength;
+void main(){
+ vec3 p=site.xyz-eye;
+ float f=climate.x*8.+site.y;
+ float blink=.93+.07*sin(f)+.06*cos(f*2.18);
+ p.z+=mix(.39,.0,hanging);
+ float d=dot(look,p);
+ gl_Position=vec4(dot(side,p)*lens.x,dot(up,p)*lens.y,1.000038*d-.36,d);
+ gl_PointSize=clamp(blink*pixels*mix(3.8,1.6,hanging)/max(.5,d),2.1,160.);
+ strength=step(site.w,climate.z)*blink*mix(.53,1.,climate.y)*mix(1.,smoothstep(.1,.6,climate.y),hanging);
+ fire=1.-hanging;
+}`,`in float strength;in float fire;out vec4 color;
+void main(){
+ vec2 q=gl_PointCoord-.5;
+ float a=length(q),core=length(q*vec2(1.+fire*.38,1.-fire*.37));
+ vec3 glow=vec3(1.,.36,.067)*pow(max(0.,1.-a*2.),3.)*.68;
+ glow+=vec3(1.,.78,.35)*(1.-smoothstep(.026,.124,core));
+ color=vec4(glow*strength,1.);
+}`);
+const lampVA=gl.createVertexArray();
+gl.bindVertexArray(lampVA);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(lamps.flatMap(p=>[...p.slice(0,4),p[4]?1:0])),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,20,0);
+gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.FLOAT,false,20,16);
+gl.bindVertexArray(null);
+function drawLamps(u){
+ if(!marchLight.climate[1]&&travel()<620)return;
+ cameraUniforms(lampShader,u);
+ gl.uniform1f(uniform(lampShader,'pixels'),canvas.height);
+ gl.bindVertexArray(lampVA);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+ gl.drawArrays(gl.POINTS,0,lamps.length);
+ gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null)
+}
+// Reuse the terrain builder and shader for a small, culled batch of nearby
+// shoppers, camp followers, hearths and circling birds.
+const lifeVA=gl.createVertexArray(),lifeVBO=gl.createBuffer();
+let lifeMesh=new Float32Array(9*32000);
+gl.bindVertexArray(lifeVA);gl.bindBuffer(gl.ARRAY_BUFFER,lifeVBO);
+gl.bufferData(gl.ARRAY_BUFFER,lifeMesh.byteLength,gl.DYNAMIC_DRAW);
+for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,12*i)}
+gl.bindVertexArray(null);
+function lifeFrame(u){
+ if(z>220)return;
+ const saved=buf,old=count;
+ buf=lifeMesh;count=0;
+ const t=seconds,m=travel(),night=marchLight.climate[1];
+ function limb(a,b,r,c){
+  const corner=(p,i)=>[p[0]+r*cos(i*PI/2),p[1]+r*sin(i*PI/2),p[2]];
+  for(let i=0;i<4;i++)face(corner(a,i),corner(a,i+1),corner(b,i+1),corner(b,i),c,[cos((i+.5)*PI/2),sin((i+.5)*PI/2),.3])
+ }
+ function walker(a,b,angle,i,pace,load){
+  if((a-x)**2+(b-y)**2>16384)return;
+  const ground=sole(a,b),rise=.026*(1-cos(2*pace)),s=sin(angle),c=cos(angle);
+  const pt=(h,d,Z)=>[a+s*h+c*d,b-c*h+s*d,ground+Z];
+  const cloth=[0x914335,0x375157,0xb68538,0x5d6143,0x764147,0x9c7557][i%6];
+  const head=i%4===2?0xa75e31:0xe9d3a3;
+  for(const sign of [-1,1]){
+   const phase=sign*sin(pace),swing=.31*phase;
+   const hip=pt(sign*.1,0,.8+rise),foot=pt(sign*.107,swing,.07+.11*max(0,cos(pace)*sign));
+   const knee=pt(sign*.11,swing*.56+.065,.43+rise);
+   limb(hip,knee,.112,0x927049);limb(knee,foot,.086,0x927049);
+   box(foot[0],foot[1],foot[2]-.059,.19,.16,.09,0x4d3422);
+   const elbow=pt(sign*.247,-.44*swing,1.015+rise);
+   limb(pt(sign*.17,0,1.26+rise),elbow,.096,cloth);
+   limb(elbow,load?pt(sign*.16,.34,1.04+rise):pt(sign*.258,.044-swing*.86,.81+rise),.073,0x915738)
+  }
+  drum(a,b,ground+.56+rise,.29,.76,.213,cloth,8);
+  drum(a,b,ground+.83+rise,.276,.076,.272,head,8);
+  drum(a,b,ground+1.32+rise,.141,.31,.156,0x90583c,8);
+  drum(a,b,ground+1.57+rise,.194,.17,.143,head,9);
+  if(load){
+   const q=pt(0,.354,.938+rise);
+   drum(...q,.204,.281,.268,0x926239,9);
+   drum(q[0],q[1],q[2]+.28,.26,.125,.11,0xbb833b,8)
+  }
+ }
+ if(abs(x-610)<270&&abs(y-100)<200){
+  for(let i=0;i<(night>.7?6:24);i++){
+   const dir=i%2?-1:1,speed=.93+(i%4)*.07;
+   const a=467+((i*47.63+t*speed*dir+560)%280),slope=.31+.156*cos(a*.006);
+   walker(a,cross(a)+dir*(1.46+(i%3)*1.32),Math.atan2(slope*dir,dir),i,t*speed*4.39+i,i%5===0)
+  }
+ }
+ if(m>810)for(const team of [0,1]){
+  for(let lane=0;lane<10;lane++){
+   const b=laneY(team,lane);
+   for(let j=0;j<4;j++){
+    const dir=j%2?-1:1,a=road(b)-353+((lane*27+j*69+dir*t+560)%280);
+    if(m>stopAt(lane,lane*51+10)+46)walker(a,b+dir*.77,dir>0?0:PI,lane+j,4.47*t+lane+j,j===2)
+   }
+  }
+ }
+ for(const [a,b,h,when,high] of lamps){
+  if(when>m||(x-a)**2+(y-b)**2>7200)continue;
+  if(high){
+   drum(a,b,h-.13,.105,.23,.13,night>.1?0xffc35c:0x674226,6);
+   drum(a,b,h+.1,.16,.1,.04,0x51352b,6);
+   continue
+  }
+  drum(a,b,h-.04,.77,.11,.63,0x493728,10);
+  if(abs(a-fireSite(1)[0])<.2&&abs(b-fireSite(1)[1])<.2){
+   // Camp followers sit on the clear side of the hearth.
+   for(const s of [-1,1]){
+    const A=a+1.92,B=b+s*1.09,bob=.024*sin(t*1.78+s);
+    const coat=s===1?0xa9532b:0x628179;
+    drum(A,B,h-.07,.34,.34,.3,0x735037,9);
+    drum(A,B,h+.24,.29,.69+bob,.22,coat,9);
+    drum(A-.05,B,h+.93+bob,.15,.29,.146,0xb7794a,8);
+    drum(A-.05,B,h+1.19+bob,.21,.175,.168,0xf1cf91,9);
+    for(const w of [-1,1]){
+     const knee=[A-.4,B+w*.16,h+.47];
+     limb([A,B+w*.1,h+.35],knee,.13,0x845534);
+     limb(knee,[A-.59,B+w*.16,h+.05],.111,0x805132);
+     limb([A,B+w*.225,h+.86+bob],[A-.27,B+w*.27,h+.59],.099,coat);
+     limb([A-.27,B+w*.27,h+.59],[A-.55,B+w*.1,h+.63+bob],.074,0xb7794a)
+    }
+   }
+  }
+  for(let k=0;k<7;k++){
+   const r=k*2*PI/7;
+   drum(a+.58*cos(r),b+.58*sin(r),h,.17,.19,.135,0x725643,5)
+  }
+  for(let k=0;k<3;k++){
+   const r=k*2*PI/3;
+   drum(a+.14*cos(r),b+.14*sin(r),h+.07,.186,.46+.21*sin(11*t+k+a),.01,0xff7824,6)
+  }
+ }
+ if(night<.8)for(let i=0;i<17;i++){
+  const f=t*.245+i*.557,R=31+17*sin(i*41),a=558+R*cos(f),b=107+R*sin(f),h=22+i*.71+1.6*sin(f*2);
+  const pt=(v,w,r)=>[a+cos(f)*v-sin(f)*w,b+sin(f)*v+cos(f)*w,h+r];
+  for(const s of [-1,1])face(pt(0,.12,0),pt(s*.32,.04,.08),pt(s*.61,-.19,.21*sin(t*6+i)),pt(0,-.21,0),0x473e35)
+ }
+ if(count){
+  cameraUniforms(world,u);gl.bindVertexArray(lifeVA);gl.bindBuffer(gl.ARRAY_BUFFER,lifeVBO);
+  if(buf!==lifeMesh)gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,count);
+  gl.drawArrays(gl.TRIANGLES,0,count/9);gl.bindVertexArray(null)
+ }
+ lifeMesh=buf;buf=saved;count=old
+}
+
+// Opt-in environmental effects only. No network requests, samples or music.
+let soundBed=null,listen=false;
+function createBed(){
+ const ctx=new AudioContext(),master=ctx.createGain();
+ master.gain.value=0;master.connect(ctx.destination);
+ const noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),data=noise.getChannelData(0);
+ for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1;
+ function layer(hz,type,q){
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+  source.buffer=noise;source.loop=true;
+  filter.type=type;filter.frequency.value=hz;filter.Q.value=q;gain.gain.value=0;
+  source.connect(filter);filter.connect(gain);gain.connect(master);
+  source.start(0,Math.random()*3);return gain.gain
+ }
+ const breeze=layer(485,'lowpass',.4),rustle=layer(2400,'bandpass',.55),hearth=layer(360,'lowpass',.3);
+ let next=0;
+ function puff(start,duration,hz,amount){
+  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+  s.buffer=noise;f.type='bandpass';f.frequency.value=hz;f.Q.value=1;
+  g.gain.setValueAtTime(.0001,start);
+  g.gain.exponentialRampToValueAtTime(max(.001,amount),start+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,start+duration);
+  s.connect(f);f.connect(g);g.connect(master);s.start(start,Math.random()*3,duration+.01)
+ }
+ function update(){
+  const now=ctx.currentTime,enabled=listen&&playing&&!document.hidden;
+  master.gain.setTargetAtTime(enabled?.55:0,now,.075);
+  if(!enabled)return;
+  const near=1/(1+z*.05),fire=max(0,1-Math.sqrt(nearestFire)/22),c=travel();
+  breeze.setTargetAtTime(.104+.031*sin(now*.43)+.022*cos(now*1.43),now,.29);
+  rustle.setTargetAtTime(.009+.006*sin(now*.65),now,.2);
+  hearth.setTargetAtTime(fire*.17,now,.12);
+  if(now<next)return;
+  next=now+.18+Math.random()*.16;
+  if(fire>.05&&Math.random()<.51)puff(now,.048,1700+Math.random()*2100,.165*fire);
+  if(near<.12)return;
+  const mounted=c<750&&columns.some((units,team)=>{
+   const [a,b]=position(team,units[10],c);return hypot(a-x,b-y)<150
+  });
+  if(mounted){
+   puff(now,.156,168,.8*near);puff(now+.057,.096,414,.36*near);
+   puff(now+.14,.113,193,.42*near)
+  }else if(mode==='town'&&keys.size||abs(x-595)<111&&abs(y-98)<80||nearestFire<800){
+   puff(now,.176,555,.113*near)
+  }
+  if(abs(x+330)<23&&abs(y+310)<145&&worksDay>0&&worksDay<5.9){
+   puff(now,.08,947,.27*near);puff(now+.046,.27,380,.26*near)
+  }
+ }
+ return {ctx,update}
+}
+async function switchSound(){
+ const el=$('soundMarch');
+ try{
+  if(!soundBed)soundBed=createBed();
+  listen=!listen;
+  if(listen)await soundBed.ctx.resume();
+  soundBed.update();
+  el.setAttribute('aria-pressed',String(listen));
+  el.title=listen?'Mute ambient sound':'Enable ambient sound';
+  $('soundText').textContent=listen?'Sound on':'Sound off'
+ }catch(e){
+  listen=false;el.textContent='No audio';el.title='Audio is unavailable in this browser'
+ }
+}
+
+// The director reads the same clock as free exploration. Cuts never seek
+// the underlying simulation. The timings are illustrative, not a chronology.
+const chapters=[
+ [0,'wide','Two roads to Panipat','Ibrahim Lodi approaches from Delhi. Babur’s column comes from the direction of Shahabad.'],
+ [11,'elephants','Under the standards','Behind Lodi’s first riders, elephants set the scale of the column.'],
+ [24,'riders','The column from the north','The line bends with the road. These riders are a small part of the force represented here.'],
+ [36,'gate','At the edge of Panipat','Beyond this imagined gateway, a market road crosses the town.'],
+ [48,'market','Between the stalls','Awning poles frame the street. Traders and shoppers still have a day’s work to do.'],
+ [61,'well','The town well','The well and nearby houses are a reconstruction of everyday life. Their precise locations are unknown.'],
+ [72,'foot','A road full of feet','Look down the infantry ranks as the pace of the simulation quickens.'],
+ [86,'town','The open ground','The town fills one side of the plain. The two roads on the map share a compressed landscape here.'],
+ [102,'bend','Leaving the road','Watch the front ranks turn first. The following groups peel off into separate lanes.'],
+ [122,'spread','Making room','Each group moves towards its place in camp, leaving the road clear behind it.'],
+ [140,'canvas','A camp takes shape','Canvas rises row by row. The coloured standards mark the avenues.'],
+ [160,'lodi','Lodi’s camp','The horses and elephants have left the road. Lines of tents stretch across the field.'],
+ [176,'wide','A plain between them','The two camp centres are about 1.47 km apart in this model. Seven days of preparations follow.'],
+ [186,'ditch','Working the earth','On Babur’s left, crews cut a ditch. Branches line the bank behind them.','noon'],
+ [197,'carts','The carts arrive','Men bring the carts forward. Watch one turn into place along the line.','noon'],
+ [209,'barrier','Between the wheels','Ropes and wooden screens close the gaps within each group of carts.','dusk'],
+ [218,'hearth','An evening in camp','Across the plain, fires burn between Lodi’s tents. The two armies remain apart.','night'],
+ [227,'line','The eve of battle','Babur’s account places the town on his right, carts in front and the ditch to his left. Our journey ends here.','dusk']
+];
+function chapterAt(t){
+ let k=0;
+ while(k+1<chapters.length&&chapters[k+1][0]<=t)k++;
+ return k
+}
+let previousCut=-1;
+function describeCut(){
+ const k=chapterAt(seconds),[start,key,title,note]=chapters[k];
+ $('roadName').textContent='Guided tour    /    '+String(k+1).padStart(2,'0')+' of '+chapters.length+(seconds>=campTime?'    /    Day '+min(7,1+Math.floor(campDay())):'');
+ $('where').textContent=title;
+ $('tourNote').textContent=note;
+ $('prevCut').disabled=k===0;
+ $('nextCut').disabled=k===chapters.length-1
+}
+function tourCamera(){
+ const k=chapterAt(seconds),[start,key,title,note,light]=chapters[k];
+ const f=sat((seconds-start)/((chapters[k+1]?.[0]||lengthMarch)-start));
+ if(k!==previousCut){orbit=tilt=0;zoomMarch=1;previousCut=k}
+ function look(A,B,Z,bearing,elevation,radius){
+  const angle=bearing+orbit,e=clamp(elevation+tilt,-.1,1.46),r=radius*zoomMarch;
+  x=A+r*sin(angle)*cos(e);y=B+r*cos(angle)*cos(e);
+  z=max(1.69,H(A,B)+Z+r*sin(e)-H(x,y));
+  yaw=Math.atan2(A-x,B-y);pitch=Math.atan2(H(A,B)+Z-H(x,y)-z,hypot(A-x,B-y))
+ }
+ function followRank(team,back,distance,rise,bearing,target){
+  const [a,b,angle]=position(team,focusRank(back),travel());
+  look(a,b,target,bearing-angle,rise,distance)
+ }
+ switch(key){
+  case 'wide':bothCamera();break;
+  case 'elephants':followRank(1,37,19-4*f,.155+.12*f,.92+.47*f,2.13);break;
+  case 'riders':followRank(0,34,11+6*f,.094+.19*f,-1.34+.79*f,1.65);break;
+  case 'gate':look(455,cross(455),4.7,-1.86+.22*f,.33-.31*f,46-30*f);break;
+  case 'market':{
+   const a=540+40*f;look(a,cross(a),1.48,-1.71,.036,10);break
+  }
+  case 'well':look(610,165,1.37,2.52+1.15*f,.16,10.1-3*f);break;
+  case 'foot':followRank(1,143,12+17*f,.12+.45*f,1.26+.69*f,1.42);break;
+  case 'town':look(531,139,2,1.66+.4*f,.41+.28*f,237+149*f);break;
+  case 'bend':look(road(-640)-40,-640,2,.71+.6*f,.85,192+75*f);break;
+  case 'spread':look(road(707)-142,707,2,-.48+.56*f,.75,295-53*f);break;
+  case 'canvas':look(road(-694)-241,-694,2,-2.09+.82*f,.59-.27*f,178-101*f);break;
+  case 'lodi':{
+   const b=laneY(1,4);look(road(b)-237,b+10,3,2.89+.55*f,.49-.28*f,65-31*f);break
+  }
+  case 'ditch':case 'carts':case 'line':watchWork(key==='ditch'?6:key==='carts'?7:8);break;
+  case 'barrier':look(-256+54*f,cartLine,1,1.19,.21,21);break;
+  case 'hearth':{
+   const [a,b]=fireSite(1);look(a,b,.78,-1.83+.61*f,.21,6.9-1.2*f);break
+  }
+ }
+ return light
+}
+
+
 // Both journeys use the same compressed timeline. Local cameras track a
 // representative section of each column, with gait measured in metres.
 const campTime=180,dayTime=8,lengthMarch=campTime+7*dayTime,pace=1.4;
@@ -2432,7 +2788,7 @@ function drawField(u){
    gl.bindVertexArray(b.va);gl.drawArraysInstanced(gl.TRIANGLES,0,b.n,b.amount)
   }
  }
- gl.bindVertexArray(null);drawDust(u)
+ gl.bindVertexArray(null);lifeFrame(u);drawDust(u);drawLamps(u)
 }
 function placeWorks(eye){
  if(!worksDay)return;
@@ -2447,18 +2803,24 @@ function placeWorks(eye){
   }
  }
 }
-function watchWork(){
+function watchWork(camera=shot){
  const d=campDay();
  let A,B,az,el,range;
- if(shot===6){
+ if(camera===6){
   B=-179-clamp((d-.72)/.0155,0,251);A=ditchX(B)+1.7;
   az=.77;el=.48;range=15
- }else if(shot===7){
+ }else if(camera===7){
   // Hold a single wagon through its final turn, then change to a later bay.
   const c=convoy[d<2?0:d<3.75?21:d<5.06?39:59];
   [A,B]=wagonAt(c,d);az=1.04;el=.32;range=19
  }else{
-  A=-102;B=-248;az=-.72;el=.88;range=514
+  // In portrait, put the long wagon line along the tall side of the screen.
+  const aspect=canvas.clientWidth/canvas.clientHeight;
+  if(aspect<1){
+   A=-2;B=-292;az=-PI/2;el=1.28;range=max(984,264/aspect)
+  }else{
+   A=-54;B=-270;az=-.52;el=.97;range=max(536,690/aspect)
+  }
  }
  const r=range*zoomMarch,bearing=az+orbit,up=clamp(el+tilt,.07,1.54);
  x=A+sin(bearing)*r*cos(up);y=B+cos(bearing)*r*cos(up);
@@ -2516,6 +2878,7 @@ function armyLabels(){
  }
 }
 function frameMarch(){
+ const sceneLight=mode==='tour'?tourCamera():null;
  if(mode==='follow')trackColumn();
  if(mode==='both')bothCamera();
  const m=travel(),day=campDay();
@@ -2523,9 +2886,8 @@ function frameMarch(){
  if(mode==='town'&&!cityFlying&&blocked(x,y))landTown();
  army.pace=pace;army.seconds=m/pace;army.idle=max(0,seconds-campTime);
  army.follow=false;army.walking=m<858;army.frozen=true;
- const part=day%1;
- $('light').selectedIndex=day===0?0:day===7||part>.69?2:part>.27?1:0;
- render();armyLabels()
+ setMarchLight(sceneLight);
+ render();armyLabels();soundBed?.update()
 }
 
 // Map anchors are a simplified north-up projection. The intermediate points
@@ -2551,6 +2913,13 @@ function interpolate(route,v){
  return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,Math.atan2(b[1]-a[1],b[0]-a[0])]
 }
 function routeMap(){
+ $('tourEnd').hidden=seconds<lengthMarch||mode==='town';
+ const site=$('cityPlace').selectedIndex;
+ $('campVisit').hidden=mode!=='town'||site<6||seconds>=(site===8||site===9?234:campTime);
+ if(mode==='tour'){
+  describeCut();
+  if($('atlasMarch').hidden)return
+ }
  const m=$('routeMap').getContext('2d'),p=min(1,travel()/446);
  m.setTransform(2,0,0,2,0,0);
  const bg=m.createLinearGradient(0,0,300,430);
@@ -2592,6 +2961,7 @@ function routeMap(){
  line([[14,397],[286,397]],'#76552a60',1);
  dot(20,414,4,colors[0]);text('Babur',30,418,11,colors[0]);
  dot(109,414,4,colors[1]);text('Lodi',119,418,11,colors[1]);text('Approx. routes',284,418,10,'#69573a','right');
+ if(mode==='tour')return;
  const active=routes[side].filter(q=>q[2]);
  const next=active.findIndex(q=>q.at>p);
  const d=campDay(),moved=travel();
@@ -2601,7 +2971,10 @@ function routeMap(){
  const who=mode==='both'?'Both armies':side?'Ibrahim Lodi':'Babur';
  const tasks=d<.12?'Marking out the line':d<1.86?'Digging the ditch · Carts arriving':d<5.8?'Digging and linking carts':d<6.7?'Closing the wagon line':'Defences ready';
  if(mode==='town'){
-  $('roadName').textContent=(waiting?'Day '+dayNo+' of 7':'Panipat')+'  /  '+(cityFlying?'Fly':'Walk');
+  const slot=$('cityPlace').selectedIndex;
+  const early=slot>=6&&!waiting;
+  $('roadName').textContent=(early?'Before camp':waiting?'Day '+dayNo+' of 7':'Panipat')+'  /  '+(cityFlying?'Fly':'Walk');
+  $('campVisit').textContent=slot===10?'Skip to evening':slot>=8?'See completed works':'Visit after arrival';
   $('where').textContent=$('cityPlace').selectedOptions[0].textContent
  }else if(phase){
   $('roadName').textContent=phase;
@@ -2630,7 +3003,8 @@ function jumpTown(){
   [486,163,1.7,0,.085],[435,cross(435),1.7,1.4,.07],
   [597,-146,213,.035,-.61],[376,cross(376),67,-1.23,-.27],
   ...[0,1].map(t=>[road(laneY(t,4))-194,laneY(t,4),1.7,-1.34,.07]),
-  [-314,-248,6,-1.19,-.27],[-238,-140,6,-2.2,-.16]
+  [-314,-248,6,-1.19,-.27],[-238,-140,6,-2.2,-.16],
+  [fireSite(1)[0]-5.8,fireSite(1)[1]+1,1.7,1.74,-.17]
  ];
  [x,y,z,yaw,pitch]=spots[$('cityPlace').selectedIndex];
  cityFlying=z>2;
@@ -2660,22 +3034,35 @@ function moveTown(dt){
 function start(){
  document.body.classList.add('clean');
  canvas.ondblclick=null;canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=null;
- if(location.protocol==='file:')$('homeMarch').href='../application/home19.html';
+ if(location.pathname.endsWith('/Panipat-March.html'))$('tourEnd').href='Panipat-V20.2.html';
+ if(location.protocol==='file:'||location.pathname.endsWith('/Panipat/Panipat-March.html'))$('homeMarch').href='../application/home19.html';
  else if(location.pathname.endsWith('/Panipat-March.html'))$('homeMarch').href='https://eaglesforge.github.io/delhi-through-time/';
  const marks=new Map();
  function resetCamera(){orbit=tilt=0;zoomMarch=1;dirtyMarch=true}
- let followMap=true;
+ let followMap=true,beforeTour='both',returnSpot=null;
  function changeMode(next){
   if(mode==='follow'&&shot<6)followMap=!map.hidden;
+  if(next==='tour'){
+   beforeTour=mode;
+   returnSpot=mode==='town'?[x,y,z,yaw,pitch,cityFlying]:null;
+   previousCut=-1;
+   if(seconds===lengthMarch)seconds=0;
+   playing=true
+  }
   mode=next;keys.clear();marks.clear();
   if(map.classList.contains('big'))map.click();
   map.hidden=mode!=='follow'||!followMap||shot>=6;
-  for(const id of ['lodi','babur','both','panipatCity']){
-   $(id).setAttribute('aria-pressed',String(id===(mode==='follow'?(side?'lodi':'babur'):mode==='town'?'panipatCity':'both')))
+  const touring=mode==='tour';
+  $('journey').classList.toggle('film',touring);
+  $('tourNote').hidden=$('tourNav').hidden=!touring;
+  $('tourText').textContent=touring?'Exit tour':'Guided tour';
+  for(const id of ['lodi','babur','both','panipatCity','tourMarch']){
+   $(id).setAttribute('aria-pressed',String(id===(touring?'tourMarch':mode==='follow'?(side?'lodi':'babur'):mode==='town'?'panipatCity':'both')))
   }
   $('exploreTools').hidden=$('cityMove').hidden=mode!=='town';
   $('shotMarch').hidden=mode!=='follow';
   $('marchHint').textContent=mode==='town'?'WASD to move · Drag to look · F to fly or walk · Q / E for height':'Drag to orbit · Scroll to zoom · Space to pause · M for map';
+  if(touring)$('marchHint').textContent='← / → to change scenes · Space to pause · T to exit';
   priorMap=-1;resetCamera();
   if(mode==='town')jumpTown()
  }
@@ -2689,6 +3076,27 @@ function start(){
  }
  const slider=$('progressMarch');
  slider.max=lengthMarch;
+ $('soundMarch').onclick=switchSound;
+ document.addEventListener('visibilitychange',()=>{soundBed?.update();dirtyMarch=true});
+ $('skyMarch').onchange=e=>{lightMode=e.target.value;e.target.blur();dirtyMarch=true};
+ $('campVisit').onclick=()=>{
+  const site=$('cityPlace').selectedIndex;
+  seconds=site===10?218:site>=8?lengthMarch:campTime;
+  if(site===10)$('skyMarch').value=lightMode='auto';
+  playing=site===10;priorMap=-1;dirtyMarch=true
+ };
+ $('tourMarch').onclick=()=>{
+  if(mode!=='tour'){changeMode('tour');return}
+  changeMode(beforeTour);
+  if(returnSpot){[x,y,z,yaw,pitch,cityFlying]=returnSpot;townState()}
+ };
+ function skipCut(direction){
+  const k=chapterAt(seconds)+direction;
+  if(k<0||k>=chapters.length)return;
+  seconds=chapters[k][0];priorMap=-1;dirtyMarch=true
+ }
+ $('prevCut').onclick=()=>skipCut(-1);
+ $('nextCut').onclick=()=>skipCut(1);
  $('phaseMarch').onchange=e=>{
   const [t,camera]=e.target.value.split(',').map(Number);
   e.target.selectedIndex=0;e.target.blur();
@@ -2765,6 +3173,10 @@ function start(){
  window.onkeydown=e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||guide.open||e.repeat||e.target.tagName==='SELECT')return;
   if(e.code==='Space'){e.preventDefault();toggle()}
+  if(e.code==='KeyT'||(e.code==='Escape'&&mode==='tour'&&!map.classList.contains('big')))$('tourMarch').click();
+  if(mode==='tour'&&e.target.type!=='range'&&['ArrowLeft','ArrowRight'].includes(e.code)){
+   skipCut(e.code==='ArrowLeft'?-1:1);e.preventDefault()
+  }
   if(e.code==='KeyP')changeMode('town');
   if(e.code==='KeyV')changeMode('both');
   if(mode==='town'){
@@ -2890,6 +3302,67 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
  #journey #roadName{display:block}
  #journey .places{display:flex;max-width:70vw}
 }
+/* A compact film strip leaves the centre of the landscape unobstructed. */
+#journey{background:linear-gradient(#0a1718a3,transparent 28%,transparent 57%,#081718da)}
+#journey #where,#journey h1{text-shadow:0 2px 7px #12201cf0}
+#journey .kicker{letter-spacing:2.4px}
+#journey .actions{justify-content:flex-end;flex:none}
+#journey .tools{position:absolute;right:clamp(12px,2.6vw,34px);top:83px;display:flex;gap:7px}
+#journey #atlasMarch{top:133px;width:min(22vw,260px,32vh)}
+#journey .tools select,#journey .tools button{padding:7px 10px;background:#102622dd;font-size:12px}
+#journey #soundMarch[aria-pressed=true]{background:#f0ca86}
+#journey #tourMarch{background:#f3cf8b;color:#202b25;border:1px solid #ffe7b6}
+#journey #tourMarch svg,#journey #soundMarch svg{width:16px;height:16px}
+#journey #tourText,#journey #soundText{color:inherit;font:inherit}
+#journey #soundMarch[aria-pressed=true] .mute,#journey #soundMarch[aria-pressed=false] .waves{display:none}
+#journey .captionRow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+#journey #tourNote{font-size:15px;color:#fff4df;font-weight:480;max-width:64ch;line-height:1.43;margin:7px 0 1px;text-shadow:0 1px 4px #000}
+#journey #tourNav{display:flex;gap:7px}
+#journey #tourNav button{height:42px;width:42px;font-size:21px}
+#journey button:disabled{opacity:.46;cursor:default}
+#journey #campVisit{color:#192820;background:#f0ca86}
+#journey #tourEnd{color:#142d28;background:#f4d397;align-self:flex-start;margin:8px 0 0}
+#journey.film .places>*:not(#tourMarch),#journey.film .top .kicker{display:none}
+#journey.film h1{font-size:24px}
+#journey.film .places{display:flex}
+#journey.film{background:linear-gradient(#081618a8,transparent 24%,transparent 50%,#081718e8 89%)}
+#journey .controls{background:#0d2723f5}
+#journey button:focus-visible,#journey select:focus-visible,#journey a:focus-visible{outline:2px solid #ffce78;outline-offset:3px}
+@media(min-width:851px){#journey .places{max-width:calc(100vw - 345px)}}
+@media(max-width:850px),(max-height:580px){
+ #journey .tools{top:52px;right:12px;gap:4px}
+ #journey .tools select,#journey .tools button{font-size:11px;padding:6px}
+ #journey .kicker{letter-spacing:1.2px}
+ #journey .places{max-width:calc(100vw - 232px)}
+ #journey #atlasMarch{top:98px;width:min(24vw,31vh)}
+ #journey #tourNote{font-size:13px}
+}
+@media(max-width:700px){
+ #journey .places{max-width:none;grid-template-columns:1fr 1.17fr;width:min(222px,calc(100vw - 120px))}
+ #journey .places button{white-space:nowrap;gap:4px;padding:5px 3px}
+ #journey #phaseMarch{grid-column:auto;min-width:0;padding:5px 3px;font-size:11px}
+ #journey .tools{top:86px;flex-direction:column;width:91px}
+ #journey .tools button{height:32px;gap:4px}
+ #journey #atlasMarch{top:177px;width:min(29vw,26vh)}
+ #journey #exploreTools{max-width:calc(100vw - 124px)}
+ #journey #cityPlace{width:132px}
+ #journey #tourNote{font-size:12px}
+ #journey #tourNav{gap:4px}
+ #journey #tourNav button{width:32px;height:36px;font-size:16px}
+ #journey.film h1{font-size:20px}
+ #journey #where{max-width:none}
+ #journey #roadName{letter-spacing:1px}
+}
+@media(max-width:359px){
+ #journey .places .dot,#journey .places #panipatCity::before{display:none}
+ #journey .places button,#journey #phaseMarch{font-size:10px}
+}
+@media(max-height:490px){
+ #journey #tourNote{margin:2px 0;font-size:11px}
+ #journey #cityMove{left:auto;right:12px;bottom:88px}
+ #journey #exploreTools{margin-top:4px}
+ #journey #tourNav button{width:32px;height:31px}
+}
 </style>
 <div id="journey">
  <div class="top">
@@ -2897,6 +3370,7 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
    <h1>Roads to Panipat</h1>
    <div class="places"><button id="lodi" aria-pressed="true"><i class="dot"></i>Ibrahim Lodi</button><button id="babur" aria-pressed="false"><i class="dot"></i>Babur</button>
     <button id="both" aria-pressed="false">Both armies</button><button id="panipatCity" aria-pressed="false">Explore Panipat</button>
+    <button id="tourMarch" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45"><circle cx="10" cy="10" r="8.6"/><path d="M8 6.6L14 10 8 13.4Z" fill="currentColor"/></svg><span id="tourText">Guided tour</span></button>
     <select id="phaseMarch" aria-label="Jump to campaign phase"><option value="" disabled selected>Jump to phase</option>
      <option value="0,-1">On the road</option><option value="111,3">Leave the road</option><option value="137,0">Pitch tents</option>
      <option value="180,-1">Day 1 · Both camps</option><option value="190,6">Day 2 · Digging</option>
@@ -2905,11 +3379,16 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
      <option value="235,8">Day 7 · Defences</option>
     </select></div>
    <div class="bar" id="exploreTools" hidden>
-    <select id="cityPlace" aria-label="Panipat locations"><option>Market street</option><option>Town well</option><option>Caravan yard</option><option>West gate</option><option>Above Panipat</option><option>Road to the camps</option><option>Babur’s camp</option><option>Lodi’s camp</option><option>Ditch</option><option>Wagon line</option></select>
+    <select id="cityPlace" aria-label="Panipat locations"><option>Market street</option><option>Town well</option><option>Caravan yard</option><option>West gate</option><option>Above Panipat</option><option>Road to the camps</option><option>Babur’s camp</option><option>Lodi’s camp</option><option>Ditch</option><option>Wagon line</option><option>Evening campfire</option></select>
     <button id="townFly">Fly</button>
+    <button id="campVisit" hidden>Visit after arrival</button>
    </div>
   </div>
-  <div class="bar"><a href="../../" id="homeMarch" aria-label="Home">← Home</a><button id="mapMarch">Map</button><button id="notesMarch">Guide</button></div>
+  <div class="bar actions"><a href="../../" id="homeMarch" aria-label="Home">← Home</a><button id="mapMarch">Map</button><button id="notesMarch">Guide</button></div>
+  <div class="tools">
+   <button id="soundMarch" aria-pressed="false" title="Enable ambient sound"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M2 8h3l5-4v12l-5-4H2Z"/><path class="waves" d="M13 7q3 3 0 6m2-9q6 6 0 12"/><path class="mute" d="M13 8l5 5m0-5-5 5"/></svg><span id="soundText">Sound off</span></button>
+   <select id="skyMarch" aria-label="Time of day"><option value="auto">Auto sky</option><option value="morning">Morning</option><option value="noon">Noon</option><option value="dusk">Sunset</option><option value="night">Night</option></select>
+  </div>
  </div>
  <button id="atlasMarch" aria-label="Enlarge or reduce the route map" aria-expanded="false"><canvas id="routeMap" width="600" height="860" aria-label="Both columns approaching Panipat"></canvas></button>
  <div class="armyTag" id="lodiTag" hidden>Ibrahim Lodi</div><div class="armyTag" id="baburTag" hidden>Babur</div>
@@ -2918,7 +3397,13 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
   <button data-move="KeyA" aria-label="Left">←</button><button data-move="KeyS" aria-label="Backward">↓</button><button data-move="KeyD" aria-label="Right">→</button>
  </div>
  <div class="panel">
-  <div><div id="roadName" class="kicker"></div><div id="where"></div></div>
+  <div class="captionRow">
+   <div><div id="roadName" class="kicker"></div><div id="where"></div>
+    <div id="tourNote" hidden></div>
+    <a id="tourEnd" href="../" hidden>Open the separate battle replay →</a>
+   </div>
+   <div id="tourNav" hidden><button id="prevCut" aria-label="Previous scene">←</button><button id="nextCut" aria-label="Next scene">→</button></div>
+  </div>
   <div class="controls">
    <button id="playMarch">Pause</button>
    <button id="resetMarch" title="Restart journey" aria-label="Restart journey">↺</button>
@@ -2932,6 +3417,7 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
  </div>
  <dialog id="guideMarch">
   <h2>Two roads, one destination</h2>
+  <p>Guided tour follows the march in 18 scenes. Use the arrows to skip between them. Press T to enter or leave the tour at the current time. Sound adds wind, hoofbeats, footsteps and fires. Use Auto sky to follow the lighting or choose a time of day yourself.</p>
   <p>Follow Ibrahim Lodi north from the Delhi region, or join Babur near Shahabad. Switch armies at any point. Press V for a view of both columns and their camps.</p>
   <p>The map compresses the journeys into one timeline. It shows approximate routes and separate arrival points. The two columns did not necessarily leave or camp on the same days.</p>
   <p>The 3D scenes show representative groups travelling at walking pace through an illustrative landscape. The map covers the longer distances between towns. The journey stops before battle.</p>
@@ -2945,4 +3431,4 @@ body{margin:0;background:#142822;font:14px/1.35 "Segoe UI",system-ui,sans-serif;
 </div>
 <script>field183.start()</script></html>
 
-<!-- RoadsToPanipat build A097402176DF712E -->
+<!-- RoadsToPanipat build 3CE8CB0D71432D87 -->

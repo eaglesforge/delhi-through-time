@@ -1,10 +1,10 @@
 'use strict';
-function masonry7(){
+function masonry7(scene=null){
 const town=typeof City10==='object'?City10:null;
 const canvas=document.createElement('canvas');cv.after(canvas);canvas.id='fort7';
 canvas.style.cssText='position:absolute;inset:0;pointer-events:none;width:100vw;height:100vh';
 const gl=canvas.getContext('webgl2',{alpha:true,antialias:false});
-if(!gl)throw Error('Lal Kot requires WebGL2');
+if(!gl)throw Error('3D buildings require WebGL2');
 const prog=gl.createProgram();
 function shader(type,src){
  const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+src);gl.compileShader(s);
@@ -41,6 +41,7 @@ float variation15(vec2 p){
  return mix(mix(n.x,n.y,u.x),mix(n.z,n.w,u.x),u.y);
 }
 uniform float shadeOn;
+uniform bool april;
 uniform highp sampler2D roof;
 uniform mat4 lightMatrix;
 float shade(vec3 p){
@@ -75,7 +76,11 @@ void main(){
  }else if(k>1.5&&k<2.5){
  c+=.035*sin(P.y*5.+clock7*1.4+sin(P.x*3.+clock7))+.02*sin(P.x*9.-clock7);
  l=1.;
- }else if(k>2.5&&k<3.5){c*=.85+.27*hash(floor(P.xy*14.));l=1.;}
+ }else if(k>2.5&&k<3.5){
+  float grit=hash(floor(P.xy*14.))-.5;
+  c*=april?.985+grit*.20*(1.-smoothstep(8.,95.,D))+.07*(variation15(P.xy*.4)-.5):.985+.27*grit;
+  l=1.;
+ }
  else if(k>3.5)l=1.8/max(daylight,.25);
  if(upgraded==1){
  if(k>4.5){
@@ -92,6 +97,13 @@ void main(){
  if(k<3.5||k>4.5)l*=shade(P+norm*.092);
  c*=mix(vec3(.64,.76,1.12),vec3(1.12,1.06,.98),smoothstep(.22,.93,daylight));
  l=.18+.87*l;
+ }
+ if(april&&D<95.){
+  float grain=variation15(P.xy*4.+P.z);
+  float patina=variation15(P.xy*.43+vec2(P.z*.52,0.));
+  if(k==1.||k==5.)c*=.88+.15*grain+.10*patina;
+  if(k==1.)c=mix(c,vec3(.51,.41,.32),smoothstep(.72,.93,patina)*.36);
+  if(k==8.)c*=.92+.08*cos(U.y*55.)+.11*grain;
  }
  c*=l*daylight;
  if(climate15.x>.5){
@@ -178,6 +190,7 @@ void main(){
  }else frag=vec4(mix(c,vec3(.81,.77,.64)*daylight,1.-exp(-D*.00032)),1.);
 }`);
 gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
+gl.uniform1i(gl.getUniformLocation(prog,'april'),scene?1:0);
 let loc=n=>gl.getUniformLocation(prog,n),tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
 for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
 gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -189,7 +202,7 @@ const stream=town?new Geometry10():null;
 const cropBuffer=town?.country?gl.createBuffer():null;
 let cropKey='',cropCount=0;
 let lastLife=null,lifeCount=0;
-const {edges,gates,towers,roads,fields}=Kot,stone=0xad9076,trim=0xd0ac7a,wood=0x734125,iron=0x302928;
+const {edges,gates,towers,roads,fields}=scene?{}:Kot,stone=0xad9076,trim=0xd0ac7a,wood=0x734125,iron=0x302928;
 function face(a,b,c,d,color,k=1,shade=1){
  let u=k?Math.sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2):1,v=k?Math.sqrt((a[0]-d[0])**2+(a[1]-d[1])**2+(a[2]-d[2])**2):1,r=(color>>16)*shade/255,g=(color>>8&255)*shade/255,b0=(color&255)*shade/255;
  function add(p,x,y){data.push(p[0],p[1],p[2],r,g,b0,x,y,k)}
@@ -215,6 +228,8 @@ function aligned(e,x,y,z,w,d,...args){box(x,y,z,e.u?w:d,e.u?d:w,...args)}
 function build(H){
  if(fires)town.fire18.reset();
  data=town?new Geometry10():[];chunks.length=0;
+ if(scene)scene.build(api,H);
+ else {
  for(let e of edges){
  let {l,at,i}=e,m=l/2,[x,y]=at(m);
  chunk(x,y,l*.6+25,5200,()=>{
@@ -349,9 +364,11 @@ function build(H){
  if(town?.craft)town.craft(api,H);
  if(town?.country){town.country.build(api,H);cropKey=''}
  if(town?.detail17)town.detail17(api,H);
+ }
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,town?data.values():new Float32Array(data),gl.STATIC_DRAW);data=[]
 }
 function life(H,posX,posY){
+ if(scene)return scene.life(api,H,posX,posY);
  function man(x,y,z,c,phase){
  if(town?.person15){if(town.life&&Math.hypot(x-posX,y-posY)<95)town.person15(api,x,y,z,'Guard',Math.floor(x+y),1.57,phase,c,Math.hypot(x-posX,y-posY));return}
  if(Math.hypot(x-posX,y-posY)>280)return;
@@ -387,15 +404,18 @@ function life(H,posX,posY){
 }
 return function(X,Y,H){
  canvas.hidden=false;let key=[revision,season,off].join();
- if(town)key=[H(644,614),H(480,355),H(-240,510),H(1325,730),season,off].join();
+ if(scene)key=scene.key(X,Y);
+ else if(town)key=[H(644,614),H(480,355),H(-240,510),H(1325,730),season,off].join();
  if(key!==buildKey){build(H);buildKey=key}
  let W=Math.min(innerWidth,(town?[880,1280,1680]:[1060,1440,1920])[detail]),L=Math.round(W*h/w);
  if(canvas.width!==W||canvas.height!==L){canvas.width=W;canvas.height=L}
  gl.uniform2f(loc('viewport'),W,L);gl.viewport(0,0,W,L);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- let sn=Math.sin(yaw),cs=Math.cos(yaw),day=.29+.71*clamp(Math.sin((hour-5.6)*Math.PI/13)*2,0,1);
+ const solar=scene?.sunAt(hour);
+ let sn=Math.sin(yaw),cs=Math.cos(yaw),day=solar ? .22+.78*clamp((solar.up+.085)/.47,0,1):.29+.71*clamp(Math.sin((hour-5.6)*Math.PI/13)*2,0,1);
  gl.uniform3f(loc('eye'),X,Y,H(X,Y)+zoom);gl.uniform4f(loc('lens'),sn,cs,2*f/w,2*f/h);
  gl.uniform1f(loc('horizon'),-2*f*Math.tan(pitch)/h);gl.uniform1f(loc('clock7'),elapsed);gl.uniform1f(loc('daylight'),day);
- gl.uniform3f(loc('sun'),Math.cos((hour-6)*Math.PI/12),-.42,town?Math.max(.32,Math.sin((hour-6)*Math.PI/12)):.68);
+ if(solar)gl.uniform3f(loc('sun'),solar.east,solar.north,Math.max(.1,solar.up));
+ else gl.uniform3f(loc('sun'),Math.cos((hour-6)*Math.PI/12),-.42,town?Math.max(.32,Math.sin((hour-6)*Math.PI/12)):.68);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,w,h,0,gl.RED,gl.FLOAT,depth);
  function bind(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}}
  bind(buffer);
@@ -404,6 +424,7 @@ return function(X,Y,H){
  if(town?.craft)gl.uniform4f(loc('climate15'),1,elapsed,town.weather==='rain'?1:0,town.weather==='dust'?1:0);
  for(let {x,y,r,far,start,n} of chunks){
  let a=x-X,b=y-Y,d=a*sn+b*cs;
+ if(scene&&(!n||d>r+Math.min(28500,(flying?3200+zoom*6.2:2100)*(zoom>1000?1:[.64,1,1.38][detail]))))continue;
  if(d<-r||Math.abs(a*cs-b*sn)>d*.69+r*1.4||d>far*(detail===0?.78:1))continue;
  if(town&&far<600&&Math.hypot(a,b,zoom)>far+r)continue;
  gl.drawArrays(gl.TRIANGLES,start,n)
@@ -421,7 +442,7 @@ return function(X,Y,H){
  // Reuse dynamic geometry for short intervals while the camera keeps moving smoothly.
  const now=performance.now();
  bind(dynamic);
- if(!town?.craft||!lastLife||now-lastLife.time>=[65,46,0][detail]||town?.refresh17||
+ if((!scene&&!town?.craft)||!lastLife||now-lastLife.time>=[65,46,0][detail]||town?.refresh17||
     Math.hypot(lastLife.x-X,lastLife.y-Y)>1.6||Math.abs(lastLife.angle-yaw)>.075||
     lastLife.key!==key||lastLife.active!==town.life||lastLife.pillar!==town.pillar||
     lastLife.detail!==detail||Math.abs(lastLife.hour-hour)>.2){
@@ -429,7 +450,7 @@ return function(X,Y,H){
    life(H,X,Y);
    gl.bufferData(gl.ARRAY_BUFFER,town?data.values():new Float32Array(data),gl.DYNAMIC_DRAW);
    lifeCount=data.length/9;data=[];
-   if(town?.craft)lastLife={time:now,x:X,y:Y,angle:yaw,key,active:town.life,pillar:town.pillar,detail,hour}
+   if(scene||town?.craft)lastLife={time:now,x:X,y:Y,angle:yaw,key,active:town.life,pillar:town.pillar,detail,hour}
    if(town)town.refresh17=false;
  }
  gl.drawArrays(gl.TRIANGLES,0,lifeCount)

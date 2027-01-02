@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delhi on the Wind · Delhi Through Time</title>
+<link rel="stylesheet" href="wind.css?v=EFBD3ABA4286CEAF">
+</head>
+<body>
+<main>
+ <canvas aria-label="Animated, imagined panorama of Delhi. Drag to look around or use the previous and next chapter buttons."></canvas>
+ <header>
+  <a href="../../" title="Back to Delhi Through Time"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Home</span></a>
+  <div class="brand"><svg viewBox="0 0 56 24"><path d="M2 13h24c13 0 8-15 1-9M12 8h8m-1 10h19c7 0 5 7 1 5M37 12h8c9 0 7-10 2-8"/></svg>Delhi on the Wind</div>
+  <div class="tools">
+   <button id="motion" title="Pause animation" aria-label="Pause animation"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+   <button id="audio" title="Wind and water sounds" aria-label="Wind and water sounds" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
+   <button id="save" title="Save postcard" aria-label="Save postcard"><svg viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  </div>
+ </header>
+ <div class="steer"><button id="prev" aria-label="Previous chapter" title="Previous chapter (←)"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+ <button id="next" aria-label="Next chapter" title="Next chapter (→)"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+ <section>
+  <article aria-live="polite"><div id="folio"></div><h1></h1><p></p></article>
+  <div class="actions"><button id="notes">About this scene</button><a id="enter">Explore in 3D <svg viewBox="0 0 24 24"><path d="M4 12h16m-7 7 7-7-7-7"/></svg></a></div>
+ </section>
+</main>
+<footer>
+ <div class="timeline"><span>5000 BCE</span><input aria-label="Chapter" id="seek" type="range" min="0" step="0.01"><span>2020</span></div>
+ <button id="list" aria-label="Browse chapters"><svg viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg><span>Chapters</span><b></b></button>
+ <div class="playback">
+ <button id="drift" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 10h11c6 0 5-8 1-6M5 14h13c5 0 4 7 0 6M2 18h8"/></svg><span>Auto drift</span></button><button id="speed" aria-label="Change tour speed">1×</button></div>
+ <label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+ <input id="hour" aria-label="Time of day" type="range" min="5" max="21" step=".05" value="17.7"><output></output></label>
+</footer>
+<dialog id="library" aria-labelledby="heading">
+ <div class="bar"><h2 id="heading">Chapters</h2><button aria-label="Close" id="close">×</button></div>
+ <div id="detail"></div>
+ <div class="choices"><button id="begin">Play from 5000 BCE</button><button id="resume">Resume</button></div>
+ <nav aria-label="Chapters"></nav>
+</dialog>
+<div role="status"></div>
+<script src="paint.js?v=25632D570D98B68F"></script>
+<script src="chapters.js?v=1E5D1D1DD5D1F198"></script>
+<script src="landmarks.js?v=B66CA8B5366F13C4"></script>
+<script src="city.js?v=45DEB0483F50446B"></script>
+<script src="wind.js?v=8323B136F683EE60"></script>
+<script src="panorama.js?v=88750E45FB22FE68"></script>
+<script src="control.js?v=E43CD840FCB30C3E"></script></body></html>
+
+
+<!-- DelhiOnTheWind build 4623A5DFED4B71F2 -->

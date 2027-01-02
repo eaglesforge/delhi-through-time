@@ -3,7 +3,7 @@
 class Geometry10{
  constructor(){this.pages=[];this.length=0;this.size=9*65536}
  push(x,y,z,r,g,b,u,v,k){let i=this.length%this.size,n=(this.length/this.size)|0;if(i===0&&!this.pages[n])this.pages[n]=new Float32Array(this.size);let p=this.pages[n];p[i]=x;p[i+1]=y;p[i+2]=z;p[i+3]=r;p[i+4]=g;p[i+5]=b;p[i+6]=u;p[i+7]=v;p[i+8]=k;this.length+=9}
- values(){if(this.length<=this.size)return this.pages[0].subarray(0,this.length);let v=new Float32Array(this.length);for(let i=0;i*this.size<this.length;i++)v.set(this.pages[i].subarray(0,Math.min(this.size,this.length-i*this.size)),i*this.size);return v}
+ values(){if(!this.length)return new Float32Array(0);if(this.length<=this.size)return this.pages[0].subarray(0,this.length);let v=new Float32Array(this.length);for(let i=0;i*this.size<this.length;i++)v.set(this.pages[i].subarray(0,Math.min(this.size,this.length-i*this.size)),i*this.size);return v}
 }
 function sun10(g,main,buffer,chunks){
  const program=(vs,fs)=>{
@@ -43,10 +43,11 @@ function sun10(g,main,buffer,chunks){
  let on=ok&&City10.shadows&&zoom<130&&day>.34;
  g.uniform1f(u(main,'shadeOn'),on?1:0);
  if(!on)return;
- let a=Math.round(x/20)*20,b=Math.round(y/20)*20,t=Math.round(hour*6)/6,tag=[key,a,b,t].join();
+ let a=Math.round(x/20)*20,b=Math.round(y/20)*20,t=Math.round(hour*6)/6,tag=[key,a,b,t,window.Lodi?.state.day].join();
  if(last!==tag){
  let theta=(t-6)*Math.PI/12;
- let ax=Math.cos(theta),ay=-.42,az=Math.max(.32,Math.sin(theta)),l=Math.hypot(ax,ay,az);
+ const solar=window.Lodi?.sunAt(t);
+ let ax=solar?.east??Math.cos(theta),ay=solar?.north??-.42,az=Math.max(solar?.up??Math.sin(theta),solar ? .10 : .32),l=Math.hypot(ax,ay,az);
  ax/=l;ay/=l;az/=l;let r=Math.hypot(ax,ay),ux=-ay/r,uy=ax/r;
  const rows=[[ux/110,uy/110,0],[-uy*az/110,ux*az/110,r/110],[-ax/175,-ay/175,-az/175]];
  M=new Float32Array(16);M[15]=1;rows.forEach(([i,j,k],n)=>{M[n]=i;M[n+4]=j;M[n+8]=k;M[n+12]=-i*a-j*b-k*z});
